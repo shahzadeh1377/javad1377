@@ -1,17 +1,16 @@
 # M4.5 EXECUTION DIRECTIVE
 
-Read the full GLM_EXECUTION_PROMPT.md in the supplied green-defense-M4.5-GLM-handoff.zip. This branch is only a concise index; the ZIP contains the complete instructions and inputs.
-
 You are expected to IMPLEMENT, integrate, test, and deliver—not only propose a plan.
 
-## Source and baseline
+## Automatic source bootstrap — no user upload
 
-Use the verified M4.4 archive:
-- SHA-256: 1dff61f5fd19b7f73d38c2f8dcdf36a4659e8d25f79ef533e1ca52b98e13ef9a
-- 5,556,194 bytes; ZIP integrity verified.
-- Keep the original ZIP unchanged and create a rollback point before editing.
-- Use the standalone HTML included in the handoff ZIP as a visual/runtime reference. The source ZIP remains the editable source of truth.
-- Some README text inside the source archive is stale (M4.2.1); prioritize the actual source and dated M4.4 milestone/QA documents.
+The editable source is a public GitHub Release asset. Follow the root `AGENTS.md` to download it directly, verify the exact byte size and SHA-256, check ZIP integrity, and extract to `game/`. Do not ask the user to attach, upload, or paste source files. Do not claim a source archive was attached to this repository branch; it is fetched by the agent at runtime.
+
+Source URL:
+https://github.com/shahzadeh1377/javad1377/releases/download/new/green-defense-stage1-m44-source.zip
+
+Expected size: 5,556,194 bytes
+Expected SHA-256: 1dff61f5fd19b7f73d38c2f8dcdf36a4659e8d25f79ef533e1ca52b98e13ef9a
 
 ## Scope lock
 
