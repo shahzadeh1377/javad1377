@@ -6,8 +6,13 @@ This branch is now a **direct ZCode workspace bootstrap**. No ZIP upload is requ
 
 1. Open this repository branch as a local project in the official Z.ai ZCode desktop app.
 2. ZCode automatically reads the root `AGENTS.md` at the start of a task.
-3. Start the task with `/goal` using the objective in `.zcode/commands/m45-stage1.md`, or simply tell the Agent: **Read AGENTS.md and start M4.5 now.**
+3. In a new task, enter this Goal Mode command:
+
+   `/goal Finish M4.5 Stage 1 implementation, regenerate the standalone HTML from the same source revision, run the available QA, and produce all required artifacts and hashes. Do not stop until all achievable checks pass and unavailable checks are explicitly marked BLOCKED / NOT RUN.`
+
 4. The Agent downloads the public M4.4 source Release asset itself, verifies its SHA-256, extracts it into `game/`, and begins implementation. Do not attach or upload an archive.
+
+You can also invoke the project's saved `/m45-stage1` command from the slash-command menu.
 
 ## Source available to the Agent
 
