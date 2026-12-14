@@ -1,0 +1,73 @@
+{
+  "milestone": "M4.4 Stage 1 Signature & Size Optimization",
+  "source_archive": {
+    "file": "green-defense-stage1-m44-source.zip",
+    "size_bytes_measured": 5556194,
+    "sha256": "1dff61f5fd19b7f73d38c2f8dcdf36a4659e8d25f79ef533e1ca52b98e13ef9a",
+    "zip_integrity": "PASS",
+    "files": 181,
+    "uncompressed_bytes": 6067323
+  },
+  "scope": {
+    "playable_guardians": 3,
+    "waves": 4,
+    "scheduled_enemies": 25,
+    "new_plants_added": 0
+  },
+  "size": {
+    "standalone_html_bytes": 7915977,
+    "m43_standalone_html_bytes": 12671176,
+    "html_reduction_percent": 37.53,
+    "stage1_source_zip_bytes": 5556194,
+    "runtime_assets_bytes": 5546990,
+    "m43_runtime_assets_bytes": 16147392,
+    "runtime_assets_reduction_percent": 65.65,
+    "runtime_ogg_count": 41,
+    "runtime_ogg_bytes": 2923459,
+    "transparent_webp_images": 11,
+    "webp_alpha_channels_identical": true,
+    "unique_image_paths": 41,
+    "manifest_asset_keys": 53
+  },
+  "tests": {
+    "offline_compatibility": {
+      "passed": 152,
+      "failed": 0
+    },
+    "animation_qa": {
+      "passed": 98,
+      "failed": 0
+    },
+    "renderer_smoke": "PASS",
+    "chromium_app_qa": {
+      "status": "PASS",
+      "modules": 39,
+      "manifest_keys_loaded": "53/53",
+      "desktop": "1280x720 DPR1",
+      "mobile": "812x375 DPR2 landscape",
+      "console_errors": 0,
+      "page_errors": 0,
+      "failed_requests": 0,
+      "pause_and_restart": "PASS"
+    },
+    "standalone_html_content_chromium": {
+      "status": "PASS",
+      "method": "page.set_content with exact standalone HTML content",
+      "audio_data_uris_embedded": 41,
+      "audio_context_after_start": "running",
+      "decoded_audio_buffers": 7,
+      "active_loops": [
+        "music",
+        "ambience"
+      ],
+      "console_errors": 0,
+      "page_errors": 0,
+      "failed_requests": 0,
+      "mobile_viewport_horizontal_overflow": false
+    },
+    "official_vite_build": "NOT RUN - npm dependencies unavailable offline",
+    "official_vitest": "NOT RUN - npm dependencies unavailable offline",
+    "physical_android_content_uri_and_speaker_test": "NOT RUN"
+  },
+  "github_note": "This GitHub branch contains index, manifest and QA documents, not the ZIP binary. Binary Release upload is not available in the connected GitHub toolset."
+}
