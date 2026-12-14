@@ -1,0 +1,63 @@
+name: Verify and recover M4.5 release assets
+on:
+  push:
+    branches:
+      - audit/m45-assets-20261214
+permissions:
+  contents: write
+  actions: write
+jobs:
+  verify-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download M4.5 source and playable archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovered
+          curl --fail --location --retry 2 --retry-all-errors \
+            "https://github.com/shahzadeh1377/javad1377/releases/download/new/35f414_26green-defense-stage1-m45-source.zip" \
+            --output recovered/green-defense-stage1-m45-source.zip
+          curl --fail --location --retry 2 --retry-all-errors \
+            "https://github.com/shahzadeh1377/javad1377/releases/download/new/953e14_26green-defense-stage1-m45-playable.zip" \
+            --output recovered/green-defense-stage1-m45-playable.zip
+          source_size="$(wc -c < recovered/green-defense-stage1-m45-source.zip | tr -d ' ')"
+          playable_size="$(wc -c < recovered/green-defense-stage1-m45-playable.zip | tr -d ' ')"
+          test "$source_size" = "5978141"
+          test "$playable_size" = "5966138"
+          source_hash="$(sha256sum recovered/green-defense-stage1-m45-source.zip | cut -d ' ' -f 1)"
+          playable_hash="$(sha256sum recovered/green-defense-stage1-m45-playable.zip | cut -d ' ' -f 1)"
+          test "$source_hash" = "6da7d3819b222f845b2f088edc5560b172d90c2fca8af37223539be0270d765d"
+          test "$playable_hash" = "535aae837c81e56fec1e61770382d2df98b0f5b841a9c6cb143b5663e3b8c74f"
+          unzip -t recovered/green-defense-stage1-m45-source.zip
+          unzip -t recovered/green-defense-stage1-m45-playable.zip
+          {
+            echo "M4.5 GitHub Release Asset Verification"
+            echo "Source bytes: $source_size"
+            echo "Source SHA-256: $source_hash"
+            echo "Source ZIP integrity: PASS"
+            echo "Playable bytes: $playable_size"
+            echo "Playable SHA-256: $playable_hash"
+            echo "Playable ZIP integrity: PASS"
+          } | tee recovered/asset-verification.txt
+          unzip -Z1 recovered/green-defense-stage1-m45-source.zip > recovered/source-file-list.txt
+          unzip -Z1 recovered/green-defense-stage1-m45-playable.zip > recovered/playable-file-list.txt
+          mkdir -p inspected-source inspected-playable
+          unzip -q recovered/green-defense-stage1-m45-source.zip -d inspected-source
+          unzip -q recovered/green-defense-stage1-m45-playable.zip -d inspected-playable
+          find inspected-source -maxdepth 4 -type f \( -iname '*qa*' -o -iname '*report*' -o -iname '*result*' -o -iname '*changelog*' -o -iname '*readme*' -o -iname 'package.json' \) -print > recovered/source-review-files.txt
+          find inspected-playable -maxdepth 4 -type f \( -iname '*.html' -o -iname '*readme*' -o -iname '*qa*' -o -iname '*report*' \) -print > recovered/playable-review-files.txt
+          cp -a inspected-source recovered/source-extracted
+          cp -a inspected-playable recovered/playable-extracted
+      - name: Upload verified originals and inspection manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: green-defense-m45-verified-assets
+          path: recovered/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove temporary audit branch
+        if: success()
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: gh api --method DELETE "repos/\${{ github.repository }}/git/refs/heads/audit/m45-assets-20261214" || true
