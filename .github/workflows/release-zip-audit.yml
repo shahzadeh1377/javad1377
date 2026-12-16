@@ -1,0 +1,58 @@
+name: Temporary release ZIP audit
+
+on:
+  push:
+    branches:
+      - tmp/release-zip-audit-20261216
+    paths:
+      - .github/workflows/release-zip-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the published release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/shahzadeh1377/javad1377/releases/download/new/Green_Defense_Final_Polish_Project.zip" \
+            --output Green_Defense_Final_Polish_Project.zip
+          test -s Green_Defense_Final_Polish_Project.zip
+      - name: Verify ZIP integrity and inventory without executing project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, zipfile
+          path = "Green_Defense_Final_Polish_Project.zip"
+          digest = hashlib.sha256()
+          with open(path, "rb") as f:
+              for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          with zipfile.ZipFile(path) as z:
+              bad = z.testzip()
+              names = z.namelist()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              with open("release-zip-audit.txt", "w", encoding="utf-8") as out:
+                  out.write(f"archive={path}\n")
+                  out.write(f"bytes={os.path.getsize(path)}\n")
+                  out.write(f"sha256={digest.hexdigest()}\n")
+                  out.write(f"entries={len(names)}\n")
+                  out.write("\n".join(names))
+          print(open("release-zip-audit.txt", encoding="utf-8").read())
+          PY
+      - name: Upload archive and inventory as a temporary GitHub Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: green-defense-final-release-zip-audit
+          path: |
+            Green_Defense_Final_Polish_Project.zip
+            release-zip-audit.txt
+          if-no-files-found: error
+          retention-days: 2
