@@ -315,7 +315,7 @@ if(new URLSearchParams(location.search).get('qa')==='1'){
         "motionProfile=",
         "actor.rigPrevTime=prev?.loop",
         "window.__GREEN_DEFENSE_QA__",
-        "c.globalCompositeOperation='lighter'",
+        "m.globalCompositeOperation='lighter'",
     ]
     for marker in required:
         if marker not in h:
