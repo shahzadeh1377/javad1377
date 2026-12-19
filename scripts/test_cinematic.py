@@ -343,6 +343,117 @@ def main():
             results["coordinated-squad-synergies"] = enemy_squads
             page.screenshot(path=str(SCREENSHOTS/"enemy-squad-phase-6.png"), full_page=True)
 
+            rootmaw_boss = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              const reset=()=>{
+                q.resetStage(2);q.startStage();s.paused=false;s.tutorial=false;
+                s.prepTimer=0;s.intermission=0;s.dew=12000;
+              };
+              const prepareBoss=()=>{
+                reset();
+                q.placeDef("barkshield",2,4);
+                q.placeDef("dewbell",2,5);
+                const primary=s.defenders.find(d=>d.type==="barkshield");
+                const ally=s.defenders.find(d=>d.type==="dewbell");
+                const boss=q.spawnBossForTest(2);
+                boss.x=primary.x+8;boss.y=primary.y;boss.attack=100;
+                return {boss,primary,ally};
+              };
+
+              // Only the final authored Rootmaw of the final stage is promoted.
+              reset();
+              q.spawnEnemy("siege",2);
+              const ordinary=s.enemies[s.enemies.length-1];
+              const ordinaryRemainsNormal=!ordinary.isBoss;
+              const encounter=prepareBoss();
+              const {boss,primary,ally}=encounter;
+              const spawn={
+                isBoss:!!boss.isBoss,phase:boss.bossPhase,hp:boss.hp,maxHp:boss.maxHp,
+                ordinaryRemainsNormal,phaseHud:typeof boss.bossExpose==="number"
+              };
+
+              // A real committed slam opens the core for the declared vulnerability window.
+              boss.attackTargetId=primary.id;boss.attackKind="siege";boss.attackHitFired=false;
+              q.resolveEnemyStrike(boss);
+              const slamExposure={remaining:boss.bossExpose,marker:s.impacts.some(i=>i.kind==="boss-core-open")};
+
+              // Cross the 66% threshold and verify the phase transition.
+              q.damageEnemy(boss,900,"thorn",1);
+              const phaseTwo={phase:boss.bossPhase,hpRatio:boss.hp/boss.maxHp,cooldown:boss.bossPulseCooldown};
+
+              // The second phase locks the blocker and previews the exact pulse radius/targets.
+              boss.attack=100;boss.bossPulseCooldown=0;
+              q.step(1/60);
+              const pulseWarning=s.impacts.find(i=>i.kind==="boss-pulse-warning");
+              const warning={
+                windup:boss.bossPulseWindup,targetId:boss.bossPulseTargetId,expectedId:primary.id,
+                radius:pulseWarning?.radius??0,targets:pulseWarning?.targets??[],allyId:ally.id
+              };
+
+              // Destroying the marked defender cancels the pulse without transferring it.
+              const allyBeforeCancel=ally.hp;
+              q.destroyDef(primary);q.step(1/60);
+              const canceled={
+                windup:boss.bossPulseWindup,targetId:boss.bossPulseTargetId,
+                cancelEffect:s.impacts.some(i=>i.kind==="warning-cancel"),
+                allyDamage:allyBeforeCancel-ally.hp
+              };
+
+              // A separate encounter verifies a complete pulse: both marked defenders
+              // take the configured splash and the core becomes vulnerable afterwards.
+              const success=prepareBoss(),activeBoss=success.boss,front=success.primary,near=success.ally;
+              q.damageEnemy(activeBoss,900,"thorn",1);
+              activeBoss.attack=100;activeBoss.bossPulseCooldown=0;
+              const frontBefore=front.hp,nearBefore=near.hp;
+              q.step(1/60);
+              const pulseStarted=activeBoss.bossPulseWindup>1.3;
+              for(let i=0;i<81;i++)q.step(1/60);
+              const pulse={
+                pulseStarted,frontDamage:frontBefore-front.hp,allyDamage:nearBefore-near.hp,
+                exposure:activeBoss.bossExpose,
+                impact:s.impacts.some(i=>i.kind==="boss-pulse-impact")
+              };
+
+              // Mosskeeper's spore hit can interrupt the charged pulse and expose the core.
+              const interrupted=prepareBoss(),interruptBoss=interrupted.boss,interruptTarget=interrupted.primary;
+              q.damageEnemy(interruptBoss,900,"thorn",1);
+              interruptBoss.attack=100;interruptBoss.bossPulseCooldown=0;
+              q.step(1/60);
+              const warningBeforeSpore=interruptBoss.bossPulseWindup;
+              q.damageEnemy(interruptBoss,1,"spore",0,{vx:-120,vy:0});
+              const sporeInterrupt={
+                warningBefore:warningBeforeSpore,warningAfter:interruptBoss.bossPulseWindup,
+                targetAfter:interruptBoss.bossPulseTargetId,exposure:interruptBoss.bossExpose,
+                effect:s.impacts.some(i=>i.kind==="boss-pulse-interrupt")
+              };
+
+              // Final phase begins below 30%, with a tighter radius and faster pulse cycle.
+              q.damageEnemy(interruptBoss,interruptBoss.hp*.72,"thorn",1);
+              const phaseThree={
+                phase:interruptBoss.bossPhase,hpRatio:interruptBoss.hp/interruptBoss.maxHp,
+                nextPulseCooldown:interruptBoss.bossPulseCooldown
+              };
+              interruptBoss.bossPulseCooldown=0;interruptBoss.attack=100;
+              q.step(1/60);
+              const phaseThreeWarning=s.impacts.filter(i=>i.kind==="boss-pulse-warning").slice(-1)[0];
+              const finalPulse={
+                warning:interruptBoss.bossPulseWindup,radius:phaseThreeWarning?.radius??0
+              };
+              return {spawn,slamExposure,phaseTwo,warning,canceled,pulse,sporeInterrupt,phaseThree,finalPulse};
+            }""")
+            assert rootmaw_boss["spawn"]["isBoss"] and rootmaw_boss["spawn"]["maxHp"] == 2400 and rootmaw_boss["spawn"]["ordinaryRemainsNormal"], f"Final Rootmaw promotion or ordinary siege isolation failed: {rootmaw_boss}"
+            assert rootmaw_boss["slamExposure"]["remaining"] >= 2.6 and rootmaw_boss["slamExposure"]["marker"], f"Committed Rootmaw slam did not expose the boss core: {rootmaw_boss}"
+            assert rootmaw_boss["phaseTwo"]["phase"] == 2 and rootmaw_boss["phaseTwo"]["hpRatio"] < .66, f"Boss did not enter phase two at the 66% threshold: {rootmaw_boss}"
+            assert rootmaw_boss["warning"]["windup"] > 1.3 and rootmaw_boss["warning"]["targetId"] == rootmaw_boss["warning"]["expectedId"], f"Boss pulse did not lock its primary target: {rootmaw_boss}"
+            assert abs(rootmaw_boss["warning"]["radius"]-158) < 1e-8 and rootmaw_boss["warning"]["allyId"] in rootmaw_boss["warning"]["targets"], f"Boss pulse warning did not expose its exact 158px affected set: {rootmaw_boss}"
+            assert rootmaw_boss["canceled"]["windup"] == 0 and rootmaw_boss["canceled"]["targetId"] is None and rootmaw_boss["canceled"]["cancelEffect"] and rootmaw_boss["canceled"]["allyDamage"] == 0, f"Removing the locked target did not cancel the boss pulse cleanly: {rootmaw_boss}"
+            assert rootmaw_boss["pulse"]["pulseStarted"] and rootmaw_boss["pulse"]["frontDamage"] > 0 and rootmaw_boss["pulse"]["allyDamage"] > 0 and rootmaw_boss["pulse"]["exposure"] > 2.4 and rootmaw_boss["pulse"]["impact"], f"Root pulse did not damage the marked group and expose the core: {rootmaw_boss}"
+            assert rootmaw_boss["sporeInterrupt"]["warningBefore"] > 1.3 and rootmaw_boss["sporeInterrupt"]["warningAfter"] == 0 and rootmaw_boss["sporeInterrupt"]["targetAfter"] is None and rootmaw_boss["sporeInterrupt"]["exposure"] >= 2.8 and rootmaw_boss["sporeInterrupt"]["effect"], f"Mosskeeper spore did not interrupt the boss pulse and expose its core: {rootmaw_boss}"
+            assert rootmaw_boss["phaseThree"]["phase"] == 3 and rootmaw_boss["phaseThree"]["hpRatio"] <= .30 and rootmaw_boss["phaseThree"]["nextPulseCooldown"] == 2.6, f"Boss did not enter its final phase at 30% health: {rootmaw_boss}"
+            assert rootmaw_boss["finalPulse"]["warning"] > 1.3 and abs(rootmaw_boss["finalPulse"]["radius"]-142) < 1e-8, f"Final phase did not use its tighter 142px pulse pattern: {rootmaw_boss}"
+            results["three-phase-rootmaw-boss"] = rootmaw_boss
+            page.screenshot(path=str(SCREENSHOTS/"rootmaw-boss-phase-7.png"), full_page=True)
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
