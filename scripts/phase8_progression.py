@@ -17,15 +17,12 @@ def enhance_boss_progression(html: str) -> tuple[str, dict]:
         changes.append(label)
 
     patch(
-        "initialize first-clear boss relic profile state",
-        "nextId:1, victoryStage:false, visualTime:0, ambient:[] };",
-        "nextId:1, victoryStage:false, bossRelicUnlocked:false, bossRelicNewThisRun:false, bossDefeatedThisRun:false, bossRelicPersisted:false, visualTime:0, ambient:[] };"
-    )
-
-    patch(
         "load the validated Rootglass Sigil profile",
-        "if(storedRecords&&typeof storedRecords==='object'&&!Array.isArray(storedRecords))state.stageRecords=storedRecords;",
-        """if(storedRecords&&typeof storedRecords==='object'&&!Array.isArray(storedRecords))state.stageRecords=storedRecords;
+        "try {\n const storedRecords=JSON.parse(localStorage.getItem('greenDefenseStageRecordsV1')||'{}');",
+        """state.bossRelicUnlocked=false;state.bossRelicNewThisRun=false;state.bossDefeatedThisRun=false;state.bossRelicPersisted=false;
+try {
+ const storedRecords=JSON.parse(localStorage.getItem('greenDefenseStageRecordsV1')||'{}');
+ if(storedRecords&&typeof storedRecords==='object'&&!Array.isArray(storedRecords))state.stageRecords=storedRecords;
 try {
  const storedSigil=JSON.parse(localStorage.getItem('greenDefenseBossRelicV1')||'null');
  if(storedSigil&&storedSigil.version===1&&storedSigil.unlocked===true&&storedSigil.boss==='ancient-rootmaw'){
