@@ -232,7 +232,7 @@ function advanceRootmawBossPhase(e){
         "bossPulseWindup",
         "kind:'boss-pulse-warning'",
         "kind:'boss-pulse-impact'",
-        "kind:'boss-core-open'",
+        "addImpact(e.x,e.y-24,'boss-core-open',1.2)",
         "function drawHUD()",
         "const bossHud=state.enemies.find",
         "spawnBossForTest(lane=2)",
