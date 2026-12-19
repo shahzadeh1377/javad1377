@@ -453,9 +453,16 @@ function drawHUD(){
         """// While paused, only the central resume control is interactive.
  if(state.screen==='game'&&state.paused){if(p.x>=535&&p.x<=745&&p.y>=350&&p.y<=398){state.paused=false;sfx('click');}return;}
  // Use the exact rendered hit region, topmost first.""",
-        """// Pause controls use the same rendered hit regions as the rest of the interface.
+        """// Pause controls use the rendered hit regions, with coordinate fallbacks for slow mobile repaints.
  if(state.screen==='game'&&state.paused){
   for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(p.x>=h.x&&p.x<=h.x+h.w&&p.y>=h.y&&p.y<=h.y+h.h){h.fn();return;}}
+  if(p.x>=510&&p.x<=770){
+   if(p.y>=446&&p.y<=491){returnToMainMenu();return;}
+   if(p.y>=394&&p.y<=436){state.paused=false;state.selected=null;state.screen='stages';sfx('click');return;}
+   if(p.y>=342&&p.y<=384){resetStage(state.stage);sfx('click');return;}
+   if(p.y>=286&&p.y<=331){state.paused=false;sfx('click');return;}
+  }
+  if(p.x>=1204&&p.x<=1258&&p.y>=10&&p.y<=38){returnToMainMenu();return;}
   return;
  }
  // Use the exact rendered hit region, topmost first."""
