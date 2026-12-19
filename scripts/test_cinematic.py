@@ -162,7 +162,7 @@ def main():
               const moss=s.defenders.find(d=>d.type==="mosskeeper");
               q.spawnEnemy("disruptor",2);
               const hush=s.enemies[s.enemies.length-1];
-              hush.x=shield.x+100;hush.y=shield.y;hush.special=0;hush.telegraph=0;hush.stagger=0;
+              hush.x=shield.x+440;hush.y=shield.y;hush.special=0;hush.telegraph=0;hush.stagger=0;
               q.step(1/60);
               const castStarted=hush.telegraph>1.7;
               for(let i=0;i<112;i++)q.step(1/60);
