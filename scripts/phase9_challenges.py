@@ -101,31 +101,9 @@ loadGardenChallengeBook();
     )
 
     patch(
-        "classify voluntary shovel removal separately from combat death",
-        """function removeDefAt(lane,col){
-  const d=state.defenders.find(v=>!v.dead&&v.lane===lane&&v.col===col);
-  if(!d){message('در این خانه گیاهی برای برداشت نیست.');sfx('click');return false;}
-  const spec=DEFENDERS.find(x=>x.id===d.type),refund=Math.floor((spec?.cost||0)*.5);
-  state.dew+=refund;
-  destroyDef(d);
-  addParticles(d.x,d.y,'#d7c58b',15,.9);
-  addFloat(d.x,d.y-42,'+'+refund+' شبنم','#ffe5a2');
-  message('گیاه برداشته شد؛ نصف هزینه بازگشت.');
-  sfx('shovel');
-  return true;
-}""",
-        """function removeDefAt(lane,col){
-  const d=state.defenders.find(v=>!v.dead&&v.lane===lane&&v.col===col);
-  if(!d){message('در این خانه گیاهی برای برداشت نیست.');sfx('click');return false;}
-  const spec=DEFENDERS.find(x=>x.id===d.type),refund=Math.floor((spec?.cost||0)*.5);
-  state.dew+=refund;
-  destroyDef(d,'harvest');
-  addParticles(d.x,d.y,'#d7c58b',15,.9);
-  addFloat(d.x,d.y-42,'+'+refund+' شبنم','#ffe5a2');
-  message('گیاه برداشته شد؛ نصف هزینه بازگشت.');
-  sfx('shovel');
-  return true;
-}"""
+        "mark the unique shovel path as a voluntary harvest",
+        "destroyDef(d);",
+        "destroyDef(d,'harvest');"
     )
 
     patch(
