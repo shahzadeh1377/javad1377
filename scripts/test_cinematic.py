@@ -255,6 +255,94 @@ def main():
             assert enemy_tactics["canceled"]["windup"] == 0 and enemy_tactics["canceled"]["targetId"] is None and enemy_tactics["canceled"]["cancelEffect"], f"Rootmaw did not cancel its marked slam when the target disappeared: {enemy_tactics}"
             results["adaptive-raider-and-locked-telegraphs"] = enemy_tactics
 
+            enemy_squads = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              const reset=()=>{q.resetStage(0);q.startStage();s.paused=false;s.dew=12000;};
+
+              // Recon-to-suppression relay: Hushcap must prefer the active Mirewing
+              // scouting target, while keeping its own full telegraph and target lock.
+              reset();
+              q.placeDef("mosskeeper",2,0);
+              q.placeDef("dewbell",2,1);
+              const moss=s.defenders.find(d=>d.type==="mosskeeper");
+              const dew=s.defenders.find(d=>d.type==="dewbell");
+              q.spawnEnemy("raider",2);
+              const scout=s.enemies[s.enemies.length-1];
+              scout.airborne=true;scout.flightStage="orbit";scout.flightTargetId=dew.id;
+              scout.flightOrbitX=dew.x;scout.flightOrbitY=dew.y;scout.flightTimer=0;
+              q.spawnEnemy("disruptor",2);
+              const hush=s.enemies[s.enemies.length-1];
+              hush.x=moss.x+440;hush.y=moss.y;hush.special=0;hush.telegraph=0;hush.stagger=0;
+              q.step(1/60);
+              const reconRelay={
+                targetId:hush.telegraphTargetId,expectedScoutedId:dew.id,
+                defaultPriorityId:moss.id,telegraph:hush.telegraph,
+                marker:s.impacts.some(i=>i.kind==="recon-mark")
+              };
+
+              // Without an active scout, Hushcap returns to its established threat score.
+              scout.dead=true;
+              q.spawnEnemy("disruptor",2);
+              const fallback=s.enemies[s.enemies.length-1];
+              fallback.x=moss.x+440;fallback.y=moss.y;fallback.special=0;fallback.telegraph=0;fallback.stagger=0;
+              q.step(1/60);
+              const fallbackPriority={targetId:fallback.telegraphTargetId,expectedId:moss.id};
+
+              // A committed Shardback strike grants a short, capped follow-through
+              // only to same-lane Greyling followers behind the breaker.
+              reset();
+              q.placeDef("barkshield",2,1);
+              const blocker=s.defenders.find(d=>d.type==="barkshield");
+              q.spawnEnemy("armored",2);
+              const breaker=s.enemies[s.enemies.length-1];
+              breaker.x=blocker.x+95;breaker.y=blocker.y;
+              breaker.attackTargetId=blocker.id;breaker.attackKind="contact";
+              breaker.attackHitFired=false;breaker.chargeBurst=1;
+              const spawnWalker=(lane,x)=>{
+                q.spawnEnemy("walker",lane);
+                const e=s.enemies[s.enemies.length-1];e.x=x;e.prevX=x;e.y=q.getPlantingPointsForTest().find(p=>p.lane===lane&&p.col===0).y;
+                return e;
+              };
+              const near=spawnWalker(2,breaker.x+100);
+              const beyond=spawnWalker(2,breaker.x+225);
+              const adjacent=spawnWalker(3,breaker.x+100);
+              const control=spawnWalker(4,breaker.x+100);
+              q.resolveEnemyStrike(breaker);
+              const issued={
+                near:near.squadSurgeTimer||0,beyond:beyond.squadSurgeTimer||0,
+                adjacent:adjacent.squadSurgeTimer||0,control:control.squadSurgeTimer||0,
+                nearFactor:near.squadSurgeFactor||1
+              };
+              q.step(.15);
+              const movement={
+                nearBoost:near.coordinatedBoost||1,nearSpeed:near.moveSpeed||0,
+                controlBoost:control.coordinatedBoost||1,controlSpeed:control.moveSpeed||0,
+                remaining:near.squadSurgeTimer||0
+              };
+
+              // An interrupted wind-up cannot issue the follow-through order.
+              reset();
+              q.placeDef("barkshield",2,1);
+              q.spawnEnemy("armored",2);
+              const interrupted=s.enemies[s.enemies.length-1];
+              interrupted.chargeWindup=.6;interrupted.chargeCooldown=0;
+              const waiting=spawnWalker(2,interrupted.x+100);
+              q.damageEnemy(interrupted,1,"thorn",0,{vx:-300,vy:0});
+              const interruptedOrder={windup:interrupted.chargeWindup,surge:waiting.squadSurgeTimer||0};
+              return {reconRelay,fallbackPriority,issued,movement,interruptedOrder};
+            }""")
+            assert enemy_squads["reconRelay"]["targetId"] == enemy_squads["reconRelay"]["expectedScoutedId"], f"Hushcap did not honor the active Mirewing reconnaissance relay: {enemy_squads}"
+            assert enemy_squads["reconRelay"]["targetId"] != enemy_squads["reconRelay"]["defaultPriorityId"], f"Recon relay did not override the normal priority in the targeted scenario: {enemy_squads}"
+            assert enemy_squads["reconRelay"]["telegraph"] > 1.7 and enemy_squads["reconRelay"]["marker"], f"Recon relay lacked the normal warning or visible marker: {enemy_squads}"
+            assert enemy_squads["fallbackPriority"]["targetId"] == enemy_squads["fallbackPriority"]["expectedId"], f"Hushcap did not fall back to normal target scoring after scout removal: {enemy_squads}"
+            assert enemy_squads["issued"]["near"] > 1.3 and abs(enemy_squads["issued"]["nearFactor"]-1.08) < 1e-8, f"Committed Shardback strike did not issue the expected follower order: {enemy_squads}"
+            assert enemy_squads["issued"]["beyond"] == 0 and enemy_squads["issued"]["adjacent"] == 0 and enemy_squads["issued"]["control"] == 0, f"Breach follow-through escaped its same-lane 210px boundary: {enemy_squads}"
+            assert enemy_squads["movement"]["nearBoost"] > enemy_squads["movement"]["controlBoost"] and enemy_squads["movement"]["nearSpeed"] > enemy_squads["movement"]["controlSpeed"], f"Follow-through did not affect real movement: {enemy_squads}"
+            assert enemy_squads["movement"]["nearBoost"] <= 1.220001 and enemy_squads["movement"]["remaining"] > 1.1, f"Combined squad momentum exceeded its cap or expired too early: {enemy_squads}"
+            assert enemy_squads["interruptedOrder"]["windup"] == 0 and enemy_squads["interruptedOrder"]["surge"] == 0, f"Interrupted charge incorrectly issued a squad order: {enemy_squads}"
+            results["coordinated-squad-synergies"] = enemy_squads
+            page.screenshot(path=str(SCREENSHOTS/"enemy-squad-phase-6.png"), full_page=True)
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
