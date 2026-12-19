@@ -605,6 +605,497 @@ function startMusic(){
         """if(e.type==='siege'){addParticles(e.x-18,e.y+19,'#b99b80',7,.62);addParticles(e.x+15,e.y+19,'#8e7968',6,.52);addImpact(e.x,e.y+17,'footstep-heavy',.48);sfx('heavyStep');}"""
     )
 
+    # Natural locomotion: ground contacts must match root travel, and entry must accelerate into the authored gait.
+    once(
+        "authored enemy entry pose clip",
+        """const CLIPS={
+ idle:{frames:32,loop:true}, walk:{frames:24,loop:true},
+ attack:{frames:18,loop:false}, special:{frames:20,loop:false},
+ hit:{frames:8,loop:false}, death:{frames:18,loop:false}
+};""",
+        """const CLIPS={
+ idle:{frames:32,loop:true}, walk:{frames:24,loop:true},
+ attack:{frames:18,loop:false}, special:{frames:20,loop:false},
+ hit:{frames:8,loop:false}, death:{frames:18,loop:false},
+ entry:{frames:18,loop:false}
+};"""
+    )
+    once(
+        "enemy atlas includes entry clip",
+        "const ENEMY_CLIPS=['idle','walk','attack','special','hit','death'];",
+        "const ENEMY_CLIPS=['idle','walk','attack','special','hit','death','entry'];"
+    )
+    once(
+        "authored entry anticipation and follow through tracks",
+        "const ALIASES=",
+        """TRACKS.entry={
+ body:[[0,0],[2,-.18],[5,-.68],[8,.42],[12,.16],[17,0]],
+ head:[[0,0],[3,-.28],[7,.18],[11,.04],[17,0]],
+ crown:[[0,-.24],[5,.34],[9,-.08],[17,0]],
+ left:[[0,0],[4,-.68],[8,.52],[12,.08],[17,0]],
+ right:[[0,0],[4,.32],[8,-.54],[12,-.06],[17,0]],
+ legA:[[0,0],[4,.48],[7,-.12],[12,0],[17,0]],
+ legB:[[0,0],[4,-.48],[7,.12],[12,0],[17,0]],
+ wing:[[0,.08],[3,-.62],[7,.46],[11,-.18],[17,0]],
+ shell:[[0,0],[4,-.18],[8,.34],[13,.08],[17,0]],
+ jaw:[[0,0],[4,-.3],[8,.16],[12,.05],[17,0]],
+ tail:[[0,0],[3,-.2],[8,.35],[12,-.08],[17,0]]
+};
+RIGS.walker.amp.entry={body:.16,head:.12,crown:.10,left:.18,right:.18,legA:.15,legB:.15};
+RIGS.raider.amp.entry={body:.13,head:.10,crown:.12,wing:.30,legA:.15,legB:.15};
+RIGS.armored.amp.entry={body:.12,head:.10,shell:.12,legA:.12,legB:.12};
+RIGS.disruptor.amp.entry={body:.10,head:.10,crown:.12,left:.20,right:.20,tail:.22};
+RIGS.siege.amp.entry={body:.12,head:.10,jaw:.10,shell:.10,legA:.10,legB:.10,right:.08};
+const ALIASES="""
+    )
+    once(
+        "walker foot plant distance calibration",
+        "twoLeg('walker','L',[.36,.70],[.31,.835],[.24,.945],0,38,16,1);",
+        "twoLeg('walker','L',[.36,.70],[.31,.835],[.24,.945],0,19.1,13,1);"
+    )
+    once(
+        "walker opposite foot plant distance calibration",
+        "twoLeg('walker','R',[.65,.70],[.70,.835],[.77,.945],.5,38,16,-1);",
+        "twoLeg('walker','R',[.65,.70],[.70,.835],[.77,.945],.5,19.1,13,-1);"
+    )
+    once(
+        "raider quadruped foot plant calibration",
+        "for(const q of IK.raider){q.stride=38;q.lift=14;}",
+        "for(const q of IK.raider){q.stride=25.5;q.lift=10.5;}"
+    )
+    once(
+        "armored quadruped foot plant calibration",
+        "for(const q of IK.armored){q.stride=23;q.lift=10;}",
+        "for(const q of IK.armored){q.stride=12.7;q.lift=7;}"
+    )
+    once(
+        "siege heavy gait foot plant calibration",
+        "twoLeg('siege','L',[.28,.70],[.19,.835],[.12,.945],0,26,10,1);",
+        "twoLeg('siege','L',[.28,.70],[.19,.835],[.12,.945],0,9.1,7,1);"
+    )
+    once(
+        "siege opposite foot plant calibration",
+        "twoLeg('siege','R',[.75,.70],[.84,.835],[.91,.945],.5,26,10,-1);",
+        "twoLeg('siege','R',[.75,.70],[.84,.835],[.91,.945],.5,9.1,7,-1);"
+    )
+    once(
+        "freeze departing walk pose while settling",
+        "if((actor.rigBlend||0)>0&&actor.rigPrevClip){const prev=CLIPS[actor.rigPrevClip],duration=(prev?.frames||18)/FPS;actor.rigPrevTime=prev?.loop?((actor.rigPrevTime+dt)%duration):Math.min(duration,(actor.rigPrevTime||0)+dt);}",
+        "if((actor.rigBlend||0)>0&&actor.rigPrevClip){const prev=CLIPS[actor.rigPrevClip],duration=(prev?.frames||18)/FPS;if(!prev?.loop||actor.rigClip==='walk')actor.rigPrevTime=prev?.loop?((actor.rigPrevTime+dt)%duration):Math.min(duration,(actor.rigPrevTime||0)+dt);}"
+    )
+    once(
+        "enemy enters with an acceleration profile",
+        "flightStartX:spawnX,flightStartY:baseY,flightStartHeight:0,flightCancelled:false};",
+        "flightStartX:spawnX,flightStartY:baseY,flightStartHeight:0,flightCancelled:false,entryTime:0,entryDuration:.75};"
+    )
+    once(
+        "enemy spawn sound positioned at entry edge",
+        "state.enemies.push(enemy);if(flying)planRaiderRoute(enemy);sfx('enemySpawn');",
+        "state.enemies.push(enemy);if(flying)planRaiderRoute(enemy);sfx('enemySpawn',spawnX,type==='siege'?1.15:.82);"
+    )
+    once(
+        "advance entry anticipation clock",
+        "const spec=ENEMIES[e.type];e.phase+=dt;",
+        "const spec=ENEMIES[e.type];e.phase+=dt;e.entryTime=Math.min(e.entryDuration||.75,(e.entryTime||0)+dt);"
+    )
+    once(
+        "accelerate root motion into stride",
+        "const movementFactor=e.rooted>0||e.hitStun>0?0:slowFactor;",
+        "const entryProgress=clamp((e.entryTime||0)/Math.max(.01,e.entryDuration||.75),0,1);const entryAcceleration=.18+.82*(entryProgress*entryProgress*(3-2*entryProgress));\n   const movementFactor=e.rooted>0||e.hitStun>0?0:slowFactor*entryAcceleration;"
+    )
+    once(
+        "play entry pose before locomotion loop",
+        "else if(!e.stopped&&e.type!=='disruptor'&&e.rooted<=0){enemyClip='walk';enemyClipTime=((e.walk/(Math.PI*2))%1);}",
+        "else if((e.entryTime||0)<(e.entryDuration||.75)&&!e.stopped){enemyClip='entry';enemyClip=Math.min(.75,e.entryTime||0);enemyClipTime=enemyClip;enemyClip='entry';}\n  else if(!e.stopped&&e.type!=='disruptor'&&e.rooted<=0){enemyClip='walk';enemyClipTime=((e.walk/(Math.PI*2))%1);}"
+    )
+    once(
+        "distinct surface footsteps on gait contacts",
+        "e.lastStrideStep=strideStep;\n    if(e.type==='siege'){",
+        "e.lastStrideStep=strideStep;\n    sfx(e.type==='siege'?'heavyStep':e.type==='armored'?'armoredStep':e.type==='raider'?'raiderStep':e.type==='disruptor'?'softStep':'softStep',e.x,e.type==='siege'?1.18:e.type==='armored'?.9:.68);\n    if(e.type==='siege'){"
+    )
+    once(
+        "plant and harvest sounds follow world position",
+        "state.selected=null;addParticles(x,y,spec.color,12,.7);addFloat(x,y-38,'−'+spec.cost,'#ffe8a1');sfx('plant');",
+        "state.selected=null;addParticles(x,y,spec.color,12,.7);addFloat(x,y-38,'−'+spec.cost,'#ffe8a1');sfx('plant',x,.9);"
+    )
+    once(
+        "water reward chime follows drop position",
+        "sfx('collect');",
+        "sfx('collect',drop.x,1);"
+    )
+    once(
+        "enemy impact sound follows hit position",
+        "else sfx('hit');",
+        "else sfx('hit',e.x,clamp(final/55,.55,1.25));"
+    )
+    once(
+        "projectile sound follows launch position",
+        "addParticles(ox,oy,spec.color,4,.32);sfx(spec.projectile==='thorn'?'thorn':spec.projectile==='ember'?'fire':'spore');",
+        "addParticles(ox,oy,spec.color,4,.32);sfx(spec.projectile==='thorn'?'thorn':spec.projectile==='ember'?'fire':'spore',ox,d.type==='embercup'?1.1:.82);"
+    )
+    once(
+        "guardian destruction has tactile organic sound",
+        "addImpact(d.x,d.y,'root',.72);",
+        "addImpact(d.x,d.y,'root',.72);sfx('plantDeath',d.x,.82);"
+    )
+    once(
+        "siege charge warning gets a rising threat cue",
+        "e.windup=spec.windupTime;e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);",
+        "e.windup=spec.windupTime;e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);sfx('siegeCharge',e.x,1.2);"
+    )
+    once(
+        "enemy impact audio is spatialized",
+        "retaliateFromBarkshield(e,target,spec);sfx('hit');",
+        "retaliateFromBarkshield(e,target,spec);sfx('hit',target.x,1.08);"
+    )
+    once(
+        "boss slam adds restrained camera impact",
+        "e.impact=.3;\n  addImpact(target.x,target.y,'slam',1.4);",
+        "e.impact=.3;triggerCameraShake(6.5,.28);\n  addImpact(target.x,target.y,'slam',1.4);"
+    )
+    once(
+        "camera impulse on enemy hit feedback",
+        "e.hp-=final;e.hit=.24;e.recoil=.22;",
+        "e.hp-=final;e.hit=.24;e.recoil=.22;if(impactData)triggerCameraShake(clamp(Math.hypot(impactData.vx||0,impactData.vy||0)/160,.65,2.1),.12);"
+    )
+    once(
+        "camera shake decays in real time",
+        "function frame(now){const raw=Math.min(.05,(now-last)/1000);last=now;state.visualTime+=raw;",
+        "function frame(now){const raw=Math.min(.05,(now-last)/1000);last=now;state.visualTime+=raw;state.cameraShake=Math.max(0,(state.cameraShake||0)-raw);"
+    )
+    once(
+        "camera shake is applied only to the rendered world",
+        "ctx.setTransform(view.dpr*view.scale,0,0,view.dpr*view.scale,view.dpr*view.ox,view.dpr*view.oy);\n ctx.fillStyle='#253c30';",
+        "ctx.setTransform(view.dpr*view.scale,0,0,view.dpr*view.scale,view.dpr*view.ox,view.dpr*view.oy);\n if((state.cameraShake||0)>0){const p=(state.cameraShakePower||0)*clamp((state.cameraShake||0)/Math.max(.01,state.cameraShakeDuration||.18),0,1);ctx.translate((Math.random()-.5)*2*p,(Math.random()-.5)*2*p*.72);}\n ctx.fillStyle='#253c30';"
+    )
+    once(
+        "camera impulse helper",
+        "function updateRigAnimation(actor,clip,time,dt){if(window.GreenDefenseRigs)window.GreenDefenseRigs.update(actor,clip,time,dt);}\n\nfunction sim(dt){",
+        "function updateRigAnimation(actor,clip,time,dt){if(window.GreenDefenseRigs)window.GreenDefenseRigs.update(actor,clip,time,dt);}\nfunction triggerCameraShake(power,duration=.18){state.cameraShake=Math.max(state.cameraShake||0,duration);state.cameraShakeDuration=Math.max(state.cameraShakeDuration||0,duration);state.cameraShakePower=Math.max(state.cameraShakePower||0,power);}\n\nfunction sim(dt){"
+    )
+
+    # Rebuild the audio graph around a master limiter, separate music/effect buses, light room send,
+    # spatial panning, per-event cooldowns, and event-specific layered timbres.
+    once(
+        "routed audio mixer and filtered voice engine",
+        """function audioInit(){
+ if(state.audio){state.audio.resume?.();return;}
+ try { const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; state.audio=new AC(); }
+ catch(e){state.audio=null;}
+}
+function tone(freq,dur=0.12,wave='sine',vol=0.05){
+ if(!state.audio||!state.sfxOn||state.muted)return;
+ const a=state.audio, o=a.createOscillator(), g=a.createGain(); o.type=wave;o.frequency.setValueAtTime(freq,a.currentTime);
+ g.gain.setValueAtTime(0.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(vol,a.currentTime+0.012);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+dur);
+ o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+dur+0.025);
+}""",
+        """function ensureAudioGraph(){
+ if(!state.audio||state.audioGraphReady)return;
+ const a=state.audio;
+ state.masterBus=a.createGain();state.sfxBus=a.createGain();state.musicBus=a.createGain();
+ state.masterBus.gain.value=.82;state.sfxBus.gain.value=.9;state.musicBus.gain.value=.64;
+ const limiter=a.createDynamicsCompressor();limiter.threshold.value=-17;limiter.knee.value=18;limiter.ratio.value=3.5;limiter.attack.value=.004;limiter.release.value=.24;
+ state.sfxBus.connect(state.masterBus);state.musicBus.connect(state.masterBus);state.masterBus.connect(limiter);limiter.connect(a.destination);
+ state.fxSend=a.createGain();state.fxSend.gain.value=.10;
+ const echo=a.createDelay(.35),feedback=a.createGain(),damp=a.createBiquadFilter(),room=a.createGain();
+ echo.delayTime.value=.115;feedback.gain.value=.14;damp.type='lowpass';damp.frequency.value=1850;room.gain.value=.28;
+ state.fxSend.connect(echo);echo.connect(damp);damp.connect(room);room.connect(state.masterBus);damp.connect(feedback);feedback.connect(echo);
+ const n=Math.floor(a.sampleRate*2.5),buffer=a.createBuffer(1,n,a.sampleRate),data=buffer.getChannelData(0);
+ let carry=0;for(let i=0;i<n;i++){carry=carry*.985+(Math.random()*2-1)*.12;data[i]=carry*2.4;}
+ state.noiseBuffer=buffer;state.audioGraphReady=true;
+ state.audioMetrics={events:0,voices:0,byKind:{},last:null,lastAt:{}};
+}
+function audioInit(){
+ if(state.audio){ensureAudioGraph();state.audio.resume?.();return;}
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;state.audio=new AC();ensureAudioGraph();}
+ catch(e){state.audio=null;state.audioGraphReady=false;}
+}
+function audioPan(x){
+ const a=state.audio,p=a.createStereoPanner?a.createStereoPanner():a.createGain();
+ if(p.pan)p.pan.value=clamp(((Number.isFinite(x)?x:640)-640)/640,-.92,.92);
+ return p;
+}
+function routeAudioNode(node,x=640,send=.08,bus='sfx'){
+ const a=state.audio,p=audioPan(x);node.connect(p);
+ p.connect(bus==='music'?state.musicBus:state.sfxBus);
+ if(send>0&&state.fxSend)p.connect(state.fxSend);
+ return p;
+}
+function tone(freq,dur=.12,wave='sine',vol=.05,x=640){
+ if(!state.audio||!state.sfxOn||state.muted)return;
+ ensureAudioGraph();
+ const a=state.audio,now=a.currentTime,o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain();
+ o.type=wave;o.frequency.setValueAtTime(Math.max(1,freq),now);
+ f.type='lowpass';f.frequency.value=wave==='sawtooth'?1600:3200;
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ o.connect(f);f.connect(g);routeAudioNode(g,x,.07);o.start(now);o.stop(now+dur+.02);
+}"""
+    )
+    once(
+        "cinematic layered sound effects",
+        """let sharedNoiseBuffer=null;
+function sweepTone(from,to,dur,wave='sine',vol=.04,delay=0){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ const a=state.audio,now=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
+ o.type=wave;o.frequency.setValueAtTime(Math.max(1,from),now);
+ o.frequency.exponentialRampToValueAtTime(Math.max(1,to),now+Math.max(.025,dur));
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,now+Math.max(.035,dur));
+ o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+dur+.02);
+}
+function noiseBurst(dur=.09,vol=.035,filterType='bandpass',freq=1100,delay=0){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ const a=state.audio;
+ if(!sharedNoiseBuffer){
+  const length=Math.floor(a.sampleRate*1.2),buf=a.createBuffer(1,length,a.sampleRate),data=buf.getChannelData(0);
+  for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length*.35);
+  sharedNoiseBuffer=buf;
+ }
+ const now=a.currentTime+delay,src=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain();
+ src.buffer=sharedNoiseBuffer;filter.type=filterType;filter.frequency.setValueAtTime(freq,now);
+ filter.Q.value=filterType==='bandpass'?1.3:.7;
+ gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.004);
+ gain.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ src.connect(filter);filter.connect(gain);gain.connect(a.destination);src.start(now);src.stop(now+dur+.01);
+}
+function sfx(kind){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ switch(kind){
+  case 'click':sweepTone(640,430,.065,'triangle',.026);break;
+  case 'plant':sweepTone(245,490,.19,'sine',.042);sweepTone(510,840,.17,'triangle',.016,.035);noiseBurst(.045,.012,'highpass',2400,.018);break;
+  case 'collect':case 'dew':sweepTone(620,1240,.19,'sine',.035);sweepTone(920,1480,.13,'sine',.018,.08);break;
+  case 'thorn':sweepTone(260,90,.12,'triangle',.035);noiseBurst(.055,.027,'bandpass',1500,.006);break;
+  case 'fire':sweepTone(145,42,.22,'sawtooth',.07);noiseBurst(.16,.055,'lowpass',420);break;
+  case 'spore':sweepTone(520,235,.24,'sine',.032);sweepTone(280,175,.22,'triangle',.014,.055);break;
+  case 'interrupt':sweepTone(440,1120,.2,'triangle',.035);sweepTone(920,560,.12,'sine',.015,.09);break;
+  case 'hit':noiseBurst(.105,.068,'bandpass',1050);sweepTone(145,52,.12,'triangle',.05,.003);break;
+  case 'pop':noiseBurst(.13,.045,'lowpass',580);sweepTone(210,66,.19,'triangle',.035);break;
+  case 'warn':sweepTone(155,510,.36,'sawtooth',.034);sweepTone(210,620,.28,'triangle',.018,.16);break;
+  case 'heal':sweepTone(420,790,.22,'sine',.032);sweepTone(620,1120,.28,'sine',.019,.09);break;
+  case 'win':[523,659,784,1046].forEach((f,i)=>sweepTone(f,f*1.015,.42,'triangle',.027,i*.105));break;
+  case 'lose':sweepTone(230,48,.66,'sawtooth',.052);noiseBurst(.42,.025,'lowpass',260,.08);break;
+  case 'blast':noiseBurst(.24,.105,'lowpass',330);sweepTone(105,27,.32,'sawtooth',.082);sweepTone(520,90,.15,'triangle',.025,.012);break;
+  case 'shovel':noiseBurst(.13,.046,'highpass',1250);sweepTone(470,135,.20,'triangle',.04);break;
+  case 'enemySpawn':sweepTone(125,245,.19,'sawtooth',.022);noiseBurst(.08,.018,'lowpass',480,.025);break;
+  case 'enemyDeath':noiseBurst(.16,.05,'bandpass',720);sweepTone(240,62,.26,'triangle',.035);break;
+  case 'heavyStep':noiseBurst(.075,.052,'lowpass',190);sweepTone(88,42,.11,'sine',.05);break;
+  case 'menu':sweepTone(520,310,.14,'sine',.024);break;
+  default:tone(330,.08,'sine',.022);
+ }
+}""",
+        """function sweepTone(from,to,dur,wave='sine',vol=.04,delay=0,x=640,send=.08,bus='sfx'){
+ if(!state.audio||state.muted||(bus==='sfx'&&!state.sfxOn))return;
+ ensureAudioGraph();
+ const a=state.audio,now=a.currentTime+delay,o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain();
+ o.type=wave;o.frequency.setValueAtTime(Math.max(1,from),now);
+ o.frequency.exponentialRampToValueAtTime(Math.max(1,to),now+Math.max(.025,dur));
+ f.type=wave==='sawtooth'?'lowpass':'lowpass';f.frequency.setValueAtTime(wave==='sawtooth'?1450:3600,now);
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,now+Math.max(.035,dur));
+ o.connect(f);f.connect(g);routeAudioNode(g,x,send,bus);o.start(now);o.stop(now+dur+.025);
+ if(state.audioMetrics)state.audioMetrics.voices++;
+}
+function noiseBurst(dur=.09,vol=.035,filterType='bandpass',freq=1100,delay=0,x=640,send=.1,bus='sfx'){
+ if(!state.audio||state.muted||(bus==='sfx'&&!state.sfxOn))return;
+ ensureAudioGraph();
+ const a=state.audio,now=a.currentTime+delay,src=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain();
+ src.buffer=state.noiseBuffer;src.playbackRate.value=.82+Math.random()*.38;
+ filter.type=filterType;filter.frequency.setValueAtTime(Math.max(70,freq*1.55),now);
+ filter.frequency.exponentialRampToValueAtTime(Math.max(70,freq*.58),now+Math.max(.025,dur));
+ filter.Q.value=filterType==='bandpass'?1.1:.7;
+ gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.005);
+ gain.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ src.connect(filter);filter.connect(gain);routeAudioNode(gain,x,send,bus);src.start(now);src.stop(now+dur+.015);
+ if(state.audioMetrics)state.audioMetrics.voices++;
+}
+function sfx(kind,x=640,intensity=1){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ ensureAudioGraph();
+ const a=state.audio,now=a.currentTime,volume=clamp(intensity||1,.45,1.45);
+ const cooldown={click:.045,plant:.08,collect:.06,thorn:.09,fire:.14,spore:.12,hit:.045,pop:.06,heavyStep:.17,armoredStep:.10,raiderStep:.10,softStep:.12,enemySpawn:.12,enemyDeath:.08,siegeCharge:.5};
+ const last=state.audioMetrics?.lastAt?.[kind]??-10;
+ if(now-last<(cooldown[kind]||.045))return;
+ if(state.audioMetrics){state.audioMetrics.events++;state.audioMetrics.byKind[kind]=(state.audioMetrics.byKind[kind]||0)+1;state.audioMetrics.last=kind;state.audioMetrics.lastAt[kind]=now;}
+ const pluck=(f,d,v,w='triangle',delay=0,send=.06)=>sweepTone(f,f*.76,d,w,v*volume,delay,x,send);
+ switch(kind){
+  case 'click':pluck(510,.055,.018,'triangle',0,0);noiseBurst(.018,.009,'highpass',3300,0,x,0);break;
+  case 'plant':
+   pluck(138,.14,.045,'sine',0,.1);noiseBurst(.055,.026,'lowpass',630,.002,x,.11);
+   sweepTone(430,710,.18,'triangle',.015*volume,.025,x,.08);break;
+  case 'plantDeath':
+   noiseBurst(.16,.032,'lowpass',520,0,x,.16);pluck(180,.22,.025,'triangle',.025,.14);break;
+  case 'collect':case 'dew':
+   sweepTone(660,990,.18,'sine',.025*volume,0,x,.12);sweepTone(990,1320,.21,'sine',.018*volume,.075,x,.12);
+   sweepTone(1320,1760,.17,'sine',.010*volume,.145,x,.09);break;
+  case 'thorn':
+   noiseBurst(.055,.024,'highpass',2100,0,x,.07);sweepTone(430,118,.13,'triangle',.04*volume,.008,x,.12);
+   sweepTone(770,430,.09,'sine',.008*volume,.025,x,.03);break;
+  case 'fire':
+   noiseBurst(.21,.052,'lowpass',540,0,x,.13);sweepTone(125,42,.24,'sawtooth',.042*volume,.006,x,.16);
+   noiseBurst(.075,.018,'highpass',2600,.10,x,.05);break;
+  case 'spore':
+   noiseBurst(.22,.031,'bandpass',820,0,x,.16);sweepTone(520,245,.26,'sine',.018*volume,.02,x,.12);
+   sweepTone(760,520,.17,'triangle',.008*volume,.06,x,.08);break;
+  case 'interrupt':
+   noiseBurst(.07,.02,'highpass',2800,0,x,.06);sweepTone(390,1040,.19,'triangle',.032*volume,.015,x,.12);
+   sweepTone(1040,590,.15,'sine',.012*volume,.11,x,.06);break;
+  case 'hit':
+   noiseBurst(.092,.066*volume,'bandpass',1050,0,x,.2);sweepTone(132,43,.16,'sine',.062*volume,.002,x,.24);
+   sweepTone(640,180,.085,'triangle',.022*volume,.004,x,.09);break;
+  case 'pop':
+   noiseBurst(.13,.048*volume,'lowpass',630,0,x,.16);sweepTone(205,63,.20,'triangle',.03*volume,.005,x,.15);break;
+  case 'warn':
+   sweepTone(112,164,.48,'sine',.027*volume,0,x,.20);sweepTone(330,247,.28,'triangle',.015*volume,.16,x,.12);
+   noiseBurst(.13,.012,'bandpass',650,.08,x,.08);break;
+  case 'siegeCharge':
+   noiseBurst(.38,.035*volume,'lowpass',290,0,x,.24);sweepTone(58,92,.52,'sine',.052*volume,.01,x,.28);
+   sweepTone(118,174,.42,'triangle',.017*volume,.08,x,.18);break;
+  case 'heal':
+   sweepTone(390,585,.24,'sine',.023*volume,0,x,.12);sweepTone(585,880,.28,'sine',.014*volume,.10,x,.12);
+   noiseBurst(.08,.009,'highpass',3200,.12,x,.04);break;
+  case 'win':
+   [392,494,587,784,988].forEach((f,i)=>sweepTone(f,f*1.012,.48,'sine',.021*volume,i*.105,x,.12));
+   noiseBurst(.30,.012,'highpass',4200,.28,x,.08);break;
+  case 'lose':
+   sweepTone(196,49,.86,'sawtooth',.038*volume,0,x,.24);sweepTone(147,36,.78,'sine',.032*volume,.08,x,.24);
+   noiseBurst(.46,.018,'lowpass',230,.13,x,.18);break;
+  case 'blast':
+   noiseBurst(.30,.092*volume,'lowpass',360,0,x,.30);sweepTone(74,28,.46,'sine',.078*volume,.002,x,.34);
+   noiseBurst(.11,.037*volume,'bandpass',1180,.018,x,.16);sweepTone(540,125,.18,'triangle',.022*volume,.012,x,.16);break;
+  case 'shovel':
+   noiseBurst(.14,.04*volume,'bandpass',1450,0,x,.16);sweepTone(310,92,.19,'triangle',.032*volume,.02,x,.15);
+   noiseBurst(.045,.018,'highpass',3300,.10,x,.07);break;
+  case 'enemySpawn':
+   noiseBurst(.27,.025*volume,'bandpass',430,0,x,.22);sweepTone(66,128,.34,'sawtooth',.025*volume,.015,x,.20);
+   sweepTone(210,115,.24,'sine',.012*volume,.05,x,.17);break;
+  case 'enemyDeath':
+   noiseBurst(.18,.044*volume,'bandpass',780,0,x,.20);sweepTone(260,58,.32,'triangle',.032*volume,.015,x,.20);
+   noiseBurst(.11,.016,'lowpass',360,.12,x,.10);break;
+  case 'heavyStep':
+   noiseBurst(.105,.075*volume,'lowpass',190,0,x,.24);sweepTone(72,34,.17,'sine',.064*volume,.004,x,.28);
+   noiseBurst(.055,.03*volume,'bandpass',660,.016,x,.14);break;
+  case 'armoredStep':
+   noiseBurst(.066,.04*volume,'bandpass',720,0,x,.12);sweepTone(112,68,.10,'triangle',.024*volume,.002,x,.12);break;
+  case 'raiderStep':
+   noiseBurst(.055,.025*volume,'highpass',1550,0,x,.08);sweepTone(180,105,.085,'triangle',.014*volume,.004,x,.06);break;
+  case 'softStep':
+   noiseBurst(.07,.032*volume,'lowpass',460,0,x,.12);sweepTone(104,62,.10,'sine',.021*volume,.004,x,.14);break;
+  case 'menu':pluck(490,.12,.02,'sine',0,.02);break;
+  default:tone(330,.08,'sine',.018,x);
+ }
+}
+function audioDiagnostics(){
+ const m=state.audioMetrics||{events:0,voices:0,byKind:{},last:null};
+ return {context:state.audio?.state||'unavailable',graphReady:!!state.audioGraphReady,buses:{master:!!state.masterBus,sfx:!!state.sfxBus,music:!!state.musicBus},noiseReady:!!state.noiseBuffer,events:m.events,voices:m.voices,byKind:m.byKind,last:m.last,musicVoices:(state.musicVoices||[]).length};
+}"""
+    )
+    once(
+        "adaptive atmospheric score with battle layers",
+        """function musicTone(freq,dur,vol,wave='triangle',delay=0){
+ if(!state.audio||!state.musicOn||state.muted)return;
+ const a=state.audio,now=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
+ o.type=wave;o.frequency.setValueAtTime(freq,now);
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(vol,now+.025);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+dur+.025);
+}
+function startMusic(){
+ stopMusic();if(!state.musicOn||state.muted||!state.audio)return;
+ const scales=[[392,440,523,587,659,784,659,587,523,440],[330,392,440,523,587,698,587,523,440,392],[293,349,392,440,523,587,523,440,392,349]];
+ const seq=scales[state.stage]||scales[0];state.musicStep=0;
+ const tick=()=>{
+  if(!state.musicOn||state.muted||!state.audio)return;
+  const step=state.musicStep++,f=seq[step%seq.length],root=[98,82.4,73.4][state.stage]||98;
+  musicTone(f,.29,.012,'triangle');
+  if(step%2===0)musicTone(f*1.5,.18,.006,'sine',.055);
+  if(step%4===0){musicTone(root,.34,.026,'sine',.015);musicTone(root*2,.22,.009,'triangle',.04);}
+  if(step%8===0)musicTone(root*.5,.48,.022,'sine',.02);
+  state.musicTimer=setTimeout(tick,330);
+ };tick();
+}""",
+        """function musicTone(freq,dur,vol,wave='triangle',delay=0,pan=0){
+ if(!state.audio||!state.musicOn||state.muted)return;
+ ensureAudioGraph();
+ const a=state.audio,now=a.currentTime+delay,o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain(),p=audioPan(640+pan*560);
+ o.type=wave;o.frequency.setValueAtTime(freq,now);f.type='lowpass';f.frequency.value=wave==='sawtooth'?1250:3200;
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.018);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ o.connect(f);f.connect(g);g.connect(p);p.connect(state.musicBus);o.start(now);o.stop(now+dur+.03);
+}
+function musicNoise(dur,vol,filterType,freq,delay=0){
+ if(!state.audio||!state.musicOn||state.muted)return;
+ const a=state.audio,now=a.currentTime+delay,src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+ src.buffer=state.noiseBuffer;f.type=filterType;f.frequency.value=freq;
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.006);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ src.connect(f);f.connect(g);g.connect(state.musicBus);src.start(now);src.stop(now+dur+.015);
+}
+function stopMusic(){
+ if(state.musicTimer){clearTimeout(state.musicTimer);state.musicTimer=null;}
+ const a=state.audio;
+ for(const v of (state.musicVoices||[])){try{v.gain.gain.setTargetAtTime(.0001,a.currentTime,.08);v.osc.stop(a.currentTime+.35);}catch(e){}}
+ state.musicVoices=[];
+ if(state.ambienceSource){try{state.ambienceGain.gain.setTargetAtTime(.0001,a.currentTime,.12);state.ambienceSource.stop(a.currentTime+.45);}catch(e){}state.ambienceSource=null;}
+}
+function startMusic(){
+ stopMusic();if(!state.musicOn||state.muted||!state.audio)return;
+ audioInit();ensureAudioGraph();
+ const a=state.audio,now=a.currentTime;
+ const roots=[82.41,73.42,65.41],root=roots[state.stage]||82.41;
+ const progressions=[1,1.498,1.189,1.335],pad=[];
+ const padFreqs=[root,root*1.189,root*1.498,root*2];
+ for(let i=0;i<padFreqs.length;i++){
+  const o=a.createOscillator(),filter=a.createBiquadFilter(),g=a.createGain(),p=audioPan(640+(i-1.5)*130);
+  o.type=i===1?'sawtooth':'triangle';o.frequency.value=padFreqs[i];o.detune.value=i===1?-5:i===2?4:0;
+  filter.type='lowpass';filter.frequency.value=i===1?620:850;filter.Q.value=.45;
+  g.gain.setValueAtTime(.0001,now);g.gain.setTargetAtTime([.014,.008,.010,.004][i],now,.85);
+  o.connect(filter);filter.connect(g);g.connect(p);p.connect(state.musicBus);o.start(now);
+  pad.push({osc:o,gain:g,filter});
+ }
+ state.musicVoices=pad;
+ const ambience=a.createBufferSource(),air=a.createBiquadFilter(),airGain=a.createGain();
+ ambience.buffer=state.noiseBuffer;ambience.loop=true;air.type='lowpass';air.frequency.value=265;air.Q.value=.35;
+ airGain.gain.setValueAtTime(.0001,now);airGain.gain.setTargetAtTime(.008,now,1.5);
+ ambience.connect(air);air.connect(airGain);airGain.connect(state.musicBus);ambience.start(now);
+ state.ambienceSource=ambience;state.ambienceGain=airGain;
+ const upper=a.createOscillator(),upperFilter=a.createBiquadFilter(),upperGain=a.createGain();
+ upper.type='triangle';upper.frequency.value=root*4;upperFilter.type='lowpass';upperFilter.frequency.value=1250;
+ upperGain.gain.value=.0001;upper.connect(upperFilter);upperFilter.connect(upperGain);upperGain.connect(state.musicBus);upper.start(now);
+ state.musicVoices.push({osc:upper,gain:upperGain,filter:upperFilter});
+ const scaleSets=[
+  [164.81,196,220,246.94,293.66,329.63,392,440],
+  [146.83,174.61,196,220,261.63,293.66,349.23,392],
+  [130.81,155.56,174.61,196,233.08,261.63,311.13,349]
+ ];
+ const scale=scaleSets[state.stage]||scaleSets[0],melody=[0,3,5,4,2,4,7,5,3,4,6,4,2,1,3,5];
+ state.musicStep=0;
+ const tick=()=>{
+  if(!state.musicOn||state.muted||!state.audio)return;
+  const living=(state.enemies||[]).filter(e=>!e.dead&&e.dying<=0);
+  const boss=living.some(e=>e.type==='siege');
+  const threat=state.screen==='game'?clamp(living.length*.16+(boss?.42:0)+(state.incomingWarning?.timer>0?.16:0),0,1):0;
+  upperGain.gain.setTargetAtTime(.0005+threat*.012,a.currentTime,.22);
+  const step=state.musicStep++,bar=Math.floor(step/4),degree=melody[step%melody.length];
+  const note=scale[degree],pan=Math.sin(step*.47)*.34;
+  if(step%4===0){
+   const chordRoot=root*progressions[bar%progressions.length];
+   const chord=[chordRoot,chordRoot*1.189,chordRoot*1.498,chordRoot*2];
+   for(let i=0;i<pad.length;i++)pad[i].osc.frequency.setTargetAtTime(chord[i],a.currentTime,.36);
+   musicTone(chordRoot*.5,.42,.018+threat*.014,'sine',0,-.2);
+   if(threat>.16)musicNoise(.11,.013+threat*.012,'lowpass',210);
+  }
+  musicTone(note,.31,.006+threat*.009,'triangle',0,pan);
+  if(step%2===1&&threat>.08)musicTone(note*2,.16,.003+threat*.004,'sine',.045,-pan);
+  if(step%4===2&&threat>.18)musicNoise(.075,.009+threat*.010,'bandpass',1450);
+  if(boss&&step%2===0)musicTone(root*.75,.24,.012,'sawtooth',.025,.18);
+  state.musicTimer=setTimeout(tick,440);
+ };
+ tick();
+}
+"""
+    )
+    once(
+        "qa exports natural motion and audio diagnostics",
+        "updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,",
+        "updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,triggerCameraShake,"
+    )
     # QA-only access is compiled into this test build and disabled in ordinary launches.
     script_end = h.rfind("</script>")
     close = h.rfind("})();", 0, script_end)
