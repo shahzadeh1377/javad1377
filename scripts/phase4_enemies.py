@@ -231,7 +231,7 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
 
     required = [
         "chargeWindup:.72",
-        "chargeSpeed:1.62",
+        "chargeSpeed:3.4",
         "function enemyDeathBurst(e,kind)",
         "function getThreatForecast()",
         "groupSize:groupEvents.length||1",
