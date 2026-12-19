@@ -196,7 +196,7 @@ def main():
             page.mouse.click(client_point["x"],client_point["y"])
             page.wait_for_timeout(80)
             selected_tool = page.evaluate("window.__GREEN_DEFENSE_QA__.state.selected")
-            assert selected_tool == "__shovel__", f"Shovel card did not activate: selected={selected_tool}, hit={shovel_hit}, client={client_point}"
+            assert selected_tool == "__shovel__", f"Shovel card did not activate: selected={selected_tool}, hit={shovel_hit}, client={client_point}, browser_errors={errors}"
             page.mouse.click(431.92,385.92)  # logical cell (lane 2, column 1)
             page.wait_for_timeout(120)
             harvest = page.evaluate("""() => {
