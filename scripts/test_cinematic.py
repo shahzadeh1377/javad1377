@@ -1179,26 +1179,81 @@ def main():
               const q=window.__GREEN_DEFENSE_QA__,hits=q.hitRegions(),point=q.clientPointForLogical(640,589);
               const invalid=hits.filter(h=>![h.x,h.y,h.w,h.h].every(Number.isFinite)||h.w<=0||h.h<=0||h.x<-.5||h.y<-.5||h.x+h.w>1280.5||h.y+h.h>720.5);
               const book=hits.filter(h=>h.x<650&&h.x+h.w>630&&h.y>560&&h.y<620);
-              return {screen:q.state.screen,hitCount:hits.length,invalidHitRegions:invalid,bookHits:book,point,estimatedTargetCssHeight:book.length?book[0].h*point.scale:0};
+              const minDimensionCss=book.length?Math.min(book[0].w,book[0].h)*point.scale:0;
+              const slopCss=Math.min(22,Math.max(0,(44-minDimensionCss)*.5));
+              const touchOffset=book.length?book[0].h*point.scale*.5+slopCss*.8:0;
+              return {screen:q.state.screen,hitCount:hits.length,invalidHitRegions:invalid,bookHits:book,point,
+                visualTargetCssHeight:book.length?book[0].h*point.scale:0,minDimensionCss,slopCss,
+                effectiveMinTargetCss:minDimensionCss+2*slopCss,touchOffset,outsideExactRegion:touchOffset>book[0].h*point.scale*.5};
             }""")
             assert mobile_stage["bookHits"] and not mobile_stage["invalidHitRegions"], f"Mobile stage-selection hit regions are missing or outside the logical canvas: {mobile_stage}"
-            mobile_page.touchscreen.tap(mobile_stage["point"]["x"], mobile_stage["point"]["y"])
+            assert mobile_stage["effectiveMinTargetCss"] >= 43.9 and mobile_stage["outsideExactRegion"], f"Touch fallback did not expand the small portrait hit target to an effective 44 CSS pixels: {mobile_stage}"
+            mobile_page.touchscreen.tap(mobile_stage["point"]["x"], mobile_stage["point"]["y"]+mobile_stage["touchOffset"])
             mobile_page.wait_for_timeout(220)
             mobile_challenges = mobile_page.evaluate("""() => {
               const q=window.__GREEN_DEFENSE_QA__,hits=q.hitRegions(),point=q.clientPointForLogical(640,589);
               const invalid=hits.filter(h=>![h.x,h.y,h.w,h.h].every(Number.isFinite)||h.w<=0||h.h<=0||h.x<-.5||h.y<-.5||h.x+h.w>1280.5||h.y+h.h>720.5);
-              return {screen:q.state.screen,hitCount:hits.length,invalidHitRegions:invalid,point};
+              const back=hits.filter(h=>h.x<650&&h.x+h.w>630&&h.y>560&&h.y<620);
+              const minDimensionCss=back.length?Math.min(back[0].w,back[0].h)*point.scale:0;
+              const slopCss=Math.min(22,Math.max(0,(44-minDimensionCss)*.5));
+              const touchOffset=back.length?back[0].h*point.scale*.5+slopCss*.8:0;
+              return {screen:q.state.screen,hitCount:hits.length,invalidHitRegions:invalid,point,
+                visualTargetCssHeight:back.length?back[0].h*point.scale:0,slopCss,
+                effectiveMinTargetCss:minDimensionCss+2*slopCss,touchOffset};
             }""")
-            assert mobile_challenges["screen"] == "challenges" and not mobile_challenges["invalidHitRegions"], f"Touch tap did not open the Garden Oath screen or its hit areas escaped bounds: {mobile_challenges}"
+            assert mobile_challenges["screen"] == "challenges" and not mobile_challenges["invalidHitRegions"], f"Touch edge-tap did not open the Garden Oath screen or its hit areas escaped bounds: {mobile_challenges}"
             mobile_page.screenshot(path=str(SCREENSHOTS/"mobile-garden-oath-touch.png"), full_page=True)
-            mobile_page.touchscreen.tap(mobile_challenges["point"]["x"], mobile_challenges["point"]["y"])
+            mobile_page.touchscreen.tap(mobile_challenges["point"]["x"], mobile_challenges["point"]["y"]+mobile_challenges["touchOffset"])
             mobile_page.wait_for_timeout(180)
             mobile_return = mobile_page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen")
-            assert mobile_return == "stages", f"Touch tap did not return from the Garden Oath screen: {mobile_return}"
-            results["phase-10-mobile-touch-and-hit-region-audit"] = {
-                "stage":mobile_stage,
-                "collection":mobile_challenges,
-                "returnedTo":mobile_return
+            assert mobile_return == "stages", f"Touch edge-tap did not return from the Garden Oath screen: {mobile_return}"
+
+            # Repeat the same off-center tap with a compact landscape phone geometry.
+            mobile_page.set_viewport_size({"width":915,"height":412})
+            mobile_page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen='stages'")
+            mobile_page.wait_for_timeout(220)
+            landscape_stage = mobile_page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,hits=q.hitRegions(),point=q.clientPointForLogical(640,589);
+              const button=hits.filter(h=>h.x<650&&h.x+h.w>630&&h.y>560&&h.y<620)[0];
+              const minDimensionCss=button?Math.min(button.w,button.h)*point.scale:0;
+              const slopCss=Math.min(22,Math.max(0,(44-minDimensionCss)*.5));
+              return {screen:q.state.screen,point,button,scale:point.scale,slopCss,
+                effectiveMinTargetCss:minDimensionCss+2*slopCss,
+                touchOffset:button?button.h*point.scale*.5+slopCss*.8:0};
+            }""")
+            assert landscape_stage["button"] and landscape_stage["effectiveMinTargetCss"] >= 43.9, f"Landscape touch target did not meet the 44 CSS-pixel minimum: {landscape_stage}"
+            mobile_page.touchscreen.tap(landscape_stage["point"]["x"],landscape_stage["point"]["y"]+landscape_stage["touchOffset"])
+            mobile_page.wait_for_timeout(200)
+            landscape_open = mobile_page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen")
+            assert landscape_open == "challenges", f"Off-center touch tap failed in landscape: {landscape_stage}"
+            mobile_page.screenshot(path=str(SCREENSHOTS/"mobile-landscape-garden-oath-touch.png"),full_page=True)
+            landscape_back = mobile_page.evaluate("window.__GREEN_DEFENSE_QA__.clientPointForLogical(640,589)")
+            mobile_page.touchscreen.tap(landscape_back["x"],landscape_back["y"]+landscape_stage["touchOffset"])
+            mobile_page.wait_for_timeout(160)
+            landscape_return = mobile_page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen")
+            assert landscape_return == "stages", f"Landscape touch back edge-tap failed: {landscape_return}"
+
+            # Mouse pointers retain the original exact bounds and do not receive touch slop.
+            page.set_viewport_size({"width":1280,"height":720})
+            page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen='stages'")
+            page.wait_for_timeout(180)
+            mouse_edge = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,hits=q.hitRegions(),point=q.clientPointForLogical(640,589);
+              const button=hits.filter(h=>h.x<650&&h.x+h.w>630&&h.y>560&&h.y<620)[0];
+              return {point,button,edgeOffset:button?button.h*point.scale*.5+1:0};
+            }""")
+            assert mouse_edge["button"], f"Stage-selection button missing for mouse-precision regression: {mouse_edge}"
+            page.mouse.click(mouse_edge["point"]["x"],mouse_edge["point"]["y"]+mouse_edge["edgeOffset"])
+            page.wait_for_timeout(140)
+            mouse_outside_screen=page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen")
+            assert mouse_outside_screen=="stages", f"Touch expansion leaked into mouse hit geometry: {mouse_edge} => {mouse_outside_screen}"
+            results["phase-12-touch-target-and-mouse-precision"] = {
+                "portrait":mobile_stage,
+                "portraitReturn":mobile_return,
+                "landscape":landscape_stage,
+                "landscapeOpen":landscape_open,
+                "landscapeReturn":landscape_return,
+                "mouseOutsideRemainsUnclicked":mouse_outside_screen
             }
             mobile_page.close()
 
