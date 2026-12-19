@@ -29,6 +29,7 @@ function emptyGardenChallengeBook(){
 }
 function loadGardenChallengeBook(){
  const fresh=emptyGardenChallengeBook();
+ state.gardenChallengesPersisted=true;
  try{
   const saved=JSON.parse(localStorage.getItem('greenDefenseChallengeBookV1')||'null');
   if(saved&&saved.version===1&&saved.contracts&&typeof saved.contracts==='object'&&!Array.isArray(saved.contracts)){
@@ -37,9 +38,8 @@ function loadGardenChallengeBook(){
     fresh.contracts[id].clears=Number.isFinite(count)?Math.max(0,Math.min(99,Math.floor(count))):0;
    }
   }
- }catch(error){}
+ }catch(error){state.gardenChallengesPersisted=false;}
  state.gardenChallenges=fresh;
- state.gardenChallengesPersisted=true;
  state.gardenChallengesRecordedForRun=false;
  if(!Number.isFinite(state.destroyedDefenders))state.destroyedDefenders=0;
  return fresh;
@@ -65,8 +65,8 @@ function challengeBookSummary(){
 }
 function recordGardenChallenges(){
  if(state.gardenChallengesRecordedForRun)return challengeBookSummary();
- state.gardenChallengesRecordedForRun=true;
  const book=state.gardenChallenges||loadGardenChallengeBook();
+ state.gardenChallengesRecordedForRun=true;
  const passed={
   'three-hearts':state.lives===3,
   'dew-reserve':state.dew>=250,
