@@ -67,6 +67,28 @@ def main():
             assert all(x["ok"] and x["filled"] > 100 for x in clip_render), f"At least one clip rendered blank: {[x for x in clip_render if not x['ok'] or x['filled']<=100]}"
             results["all-character-clips-render"] = {"count":len(clip_render),"blank":[]}
 
+            # Entry motion must anticipate, accelerate into the walk, and settle into the correct loop.
+            entry = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              q.resetStage(0);q.startStage();s.paused=false;
+              q.spawnEnemy('walker',2);
+              const e=s.enemies[s.enemies.length-1];
+              const spawnX=e.x;
+              q.step(1/60);
+              const first={speed:Math.abs(e.vx),clip:e.rigClip,time:e.entryTime};
+              for(let i=1;i<19;i++)q.step(1/60);
+              const middle={speed:Math.abs(e.vx),clip:e.rigClip,time:e.entryTime};
+              for(let i=0;i<32;i++)q.step(1/60);
+              const settled={speed:Math.abs(e.vx),clip:e.rigClip,time:e.entryTime};
+              return {spawnX,finalX:e.x,first,middle,settled,entryDuration:e.entryDuration};
+            }""")
+            assert entry["first"]["clip"] == "entry", f"Enemy skipped its entrance anticipation: {entry}"
+            assert 0 < entry["first"]["speed"] < entry["middle"]["speed"] < entry["settled"]["speed"], f"Enemy root motion did not accelerate naturally: {entry}"
+            assert entry["settled"]["clip"] == "walk", f"Enemy did not settle into the locomotion loop: {entry}"
+            assert entry["finalX"] < entry["spawnX"], f"Enemy did not move forward from its spawn: {entry}"
+            results["enemy-entry-and-acceleration"] = entry
+
+
             # Deterministic gameplay test: start, place, spawn, then verify attack timing.
             gameplay = page.evaluate("""() => {
               const q=window.__GREEN_DEFENSE_QA__, s=q.state;
@@ -207,11 +229,16 @@ def main():
             menu_ui = page.evaluate("({paused:window.__GREEN_DEFENSE_QA__.state.paused,screen:window.__GREEN_DEFENSE_QA__.state.screen})")
             assert not menu_ui["paused"] and menu_ui["screen"] == "menu", f"Pause menu return failed: {menu_ui}"
             q_sound = page.evaluate("""() => {
-              const q=window.__GREEN_DEFENSE_QA__;q.audioInit();
-              ['blast','shovel','enemySpawn','enemyDeath','heavyStep','win'].forEach(q.sfx);
-              return {audioCreated:!!q.state.audio,sfxEnabled:q.state.sfxOn};
+              const q=window.__GREEN_DEFENSE_QA__;q.audioInit();q.startMusic();
+              ['blast','shovel','enemySpawn','enemyDeath','heavyStep','armoredStep','raiderStep','plant','collect','siegeCharge','win'].forEach((kind,i)=>q.sfx(kind,220+i*82,.92));
+              return {audioCreated:!!q.state.audio,sfxEnabled:q.state.sfxOn,diagnostics:q.audioDiagnostics(),musicStep:q.state.musicStep||0};
             }""")
+            page.wait_for_timeout(720)
+            q_sound["afterTick"] = page.evaluate("({diagnostics:window.__GREEN_DEFENSE_QA__.audioDiagnostics(),musicStep:window.__GREEN_DEFENSE_QA__.state.musicStep||0})")
             assert q_sound["audioCreated"], f"WebAudio context did not initialize: {q_sound}"
+            assert q_sound["diagnostics"]["graphReady"] and all(q_sound["diagnostics"]["buses"].values()) and q_sound["diagnostics"]["noiseReady"], f"Audio mixer/limiter/room graph did not initialize: {q_sound}"
+            assert q_sound["diagnostics"]["events"] >= 10 and q_sound["diagnostics"]["voices"] >= 10, f"Layered audio voices were not scheduled: {q_sound}"
+            assert q_sound["diagnostics"]["musicVoices"] >= 5 and q_sound["afterTick"]["musicStep"] >= 2, f"Adaptive music did not start/tick: {q_sound}"
             results["pause-menu-and-sound"] = {"pause":pause_ui,"mainMenu":menu_ui,"audio":q_sound}
             page.screenshot(path=str(SCREENSHOTS/"main-menu-after-pause.png"), full_page=True)
 
