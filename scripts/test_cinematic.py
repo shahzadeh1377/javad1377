@@ -760,6 +760,114 @@ def main():
             assert not quality_edges["quotaWrite"]["persisted"] and quality_edges["quotaWrite"]["clears"] == 1 and quality_edges["quotaWrite"]["runGuard"], f"Storage quota failure discarded in-memory progress or broke the run guard: {quality_edges}"
             results["phase-10-profile-and-lifecycle-edge-cases"] = quality_edges
 
+            # Phase 11: real economy timings, purchase invariants, disabled/paused/dead producers, and stage schedule integrity.
+            economy_audit = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              const definitions=q.DEFENDERS.map(d=>({id:d.id,cost:d.cost,hp:d.hp}));
+              const schedules=q.STAGES.map(stage=>({
+                name:stage.fa,waves:stage.waves.map(w=>w.map(e=>({at:e[0],type:e[1],lane:e[2]}))),
+                counts:stage.waves.map(w=>w.length)
+              }));
+
+              // Invalid, unaffordable, and occupied purchases must never debit Dewlight.
+              q.resetStage(0);q.startStage();s.paused=false;
+              const invalidBefore=s.dew;
+              q.placeDef("unknown-defender",0,0);
+              const invalid={dewBefore:invalidBefore,dewAfter:s.dew,defenders:s.defenders.length};
+              s.dew=49;
+              q.placeDef("dewbell",0,0);
+              const unaffordable={dew:s.dew,defenders:s.defenders.length};
+              s.dew=350;
+              q.placeDef("dewbell",0,0);
+              const purchased=s.defenders.find(d=>d.type==="dewbell");
+              const afterPurchase=s.dew;
+              q.placeDef("barkshield",0,0);
+              const occupied={dew:s.dew,defenders:s.defenders.length};
+
+              // A real Dewbell produces its first 25-Dewlight drop after 20 seconds,
+              // then another every 24 seconds. Collect both and verify exact payback.
+              q.resetStage(0);q.startStage();s.paused=false;
+              const budgetBefore=s.dew;
+              q.placeDef("dewbell",4,0);
+              const bell=s.defenders.find(d=>d.type==="dewbell");
+              const timing=[];
+              const advanceUntil=(predicate,seconds)=>{
+                const limit=Math.ceil(seconds*60);
+                for(let i=0;i<limit&&!predicate();i++)q.step(1/60);
+                return {elapsed:s.elapsed,found:predicate()};
+              };
+              const firstWait=advanceUntil(()=>s.drops.length>0,24);
+              const firstDrop=s.drops.find(d=>!d.dead);
+              const firstAt=s.elapsed;
+              const firstValue=firstDrop?.value??null,firstLife=firstDrop?.life??null;
+              const dewBeforeFirst=s.dew;
+              if(firstDrop){q.collectDrop(firstDrop);q.collectDrop(firstDrop);}
+              const firstCollect={dewBefore:dewBeforeFirst,dewAfter:s.dew,dropCount:s.drops.length};
+              const secondWait=advanceUntil(()=>s.drops.some(d=>!d.dead),28);
+              const secondDrop=s.drops.find(d=>!d.dead);
+              const secondAt=s.elapsed;
+              const secondValue=secondDrop?.value??null;
+              if(secondDrop)q.collectDrop(secondDrop);
+              const afterTwoDrops=s.dew;
+
+              // Leave the third drop untouched. It must expire after its 18-second lifetime.
+              const thirdWait=advanceUntil(()=>s.drops.some(d=>!d.dead),28);
+              const thirdDrop=s.drops.find(d=>!d.dead);
+              const thirdAt=s.elapsed,thirdLife=thirdDrop?.life??null;
+              const dewBeforeExpiry=s.dew;
+              if(thirdDrop)q.step(18.2);
+              const expired=!s.drops.some(d=>d.id===thirdDrop?.id);
+              const afterExpiry={dew:s.dew,unchanged:s.dew===dewBeforeExpiry,drops:s.drops.length};
+
+              // A disabled Dewbell's production clock pauses rather than silently advancing.
+              q.resetStage(0);q.startStage();s.paused=false;
+              q.placeDef("dewbell",4,0);
+              const disabledBell=s.defenders.find(d=>d.type==="dewbell");
+              disabledBell.disabled=5;
+              const disabledStart=disabledBell.production;
+              for(let i=0;i<180;i++)q.step(1/60);
+              const afterDisabledThreeSeconds={production:disabledBell.production,drops:s.drops.length,disabled:disabledBell.disabled};
+              // A paused simulation must freeze elapsed time and production.
+              s.paused=true;
+              const pausedBefore={elapsed:s.elapsed,production:disabledBell.production,drops:s.drops.length};
+              q.sim(3);
+              const pausedAfter={elapsed:s.elapsed,production:disabledBell.production,drops:s.drops.length};
+              s.paused=false;
+              // After combat death, the producer no longer creates drops.
+              q.destroyDef(disabledBell,"combat");
+              for(let i=0;i<1500;i++)q.step(1/60);
+              const deadProducer={dead:disabledBell.dead,drops:s.drops.length};
+
+              // Validate all authored wave timelines, lane indices and enemy types.
+              const scheduleAudit=schedules.map(stage=>({
+                waveCounts:stage.counts,
+                monotonic:stage.waves.every(w=>w.every((e,i)=>Number.isFinite(e.at)&&e.at>=0&&e.lane>=0&&e.lane<5&&Object.prototype.hasOwnProperty.call(q.ENEMIES,e.type)&&(i===0||e.at>=w[i-1].at)))
+              }));
+              return {
+                definitions,schedules:schedules.map(x=>({name:x.name,counts:x.counts,total:x.counts.reduce((a,b)=>a+b,0)})),scheduleAudit,
+                invalid,unaffordable,afterPurchase,occupied,
+                budgetBefore,bellCost:50,bellInitialProduction:bell?.productionMax??null,
+                firstWait,firstAt,firstValue,firstLife,firstCollect,
+                secondWait,secondAt,secondValue,afterTwoDrops,thirdWait,thirdAt,thirdLife,expired,afterExpiry,
+                disabledStart,afterDisabledThreeSeconds,pausedBefore,pausedAfter,deadProducer,
+                disabledClockStayedFrozen:afterDisabledThreeSeconds.production===disabledStart,
+                pauseFrozen:JSON.stringify(pausedBefore)===JSON.stringify(pausedAfter)
+              };
+            }""")
+            assert economy_audit["invalid"] == {"dewBefore":350,"dewAfter":350,"defenders":0}, f"Invalid defender ID mutated the economy: {economy_audit}"
+            assert economy_audit["unaffordable"] == {"dew":49,"defenders":0}, f"Unaffordable purchase changed resources or grid: {economy_audit}"
+            assert economy_audit["afterPurchase"] == 300 and economy_audit["occupied"] == {"dew":300,"defenders":1}, f"Valid purchase did not debit exactly once or occupied-cell guard failed: {economy_audit}"
+            assert [x["cost"] for x in economy_audit["definitions"]] == [50,90,120,95,100,125] and all(x["hp"]>0 for x in economy_audit["definitions"]), f"Defender catalogue economics unexpectedly changed: {economy_audit}"
+            assert all(x["waveCounts"]==expected for x,expected in zip(economy_audit["scheduleAudit"],[[1,4,6,11],[4,5,5,16],[4,5,6,20]])) and all(x["monotonic"] for x in economy_audit["scheduleAudit"]), f"An authored wave has invalid lanes, enemy IDs, or non-monotonic timing: {economy_audit}"
+            assert economy_audit["firstWait"]["found"] and abs(economy_audit["firstAt"]-20)<.08 and economy_audit["firstValue"]==25 and economy_audit["firstLife"]<=18 and economy_audit["firstLife"]>17.8, f"Dewbell first production window does not match the authored 20s/25-Dewlight timing: {economy_audit}"
+            assert economy_audit["firstCollect"]["dewAfter"]-economy_audit["firstCollect"]["dewBefore"]==25, f"A Dewbell drop was not collected exactly once: {economy_audit}"
+            assert economy_audit["secondWait"]["found"] and abs(economy_audit["secondAt"]-44)<.1 and economy_audit["secondValue"]==25 and economy_audit["afterTwoDrops"]==350, f"Dewbell did not reach exact nominal break-even after the second 25-Dewlight drop: {economy_audit}"
+            assert economy_audit["thirdWait"]["found"] and abs(economy_audit["thirdAt"]-68)<.12 and economy_audit["thirdLife"]<=18 and economy_audit["expired"] and economy_audit["afterExpiry"]["unchanged"], f"Uncollected Dewlight did not expire after its 18s lifetime without minting resources: {economy_audit}"
+            assert economy_audit["disabledClockStayedFrozen"] and economy_audit["afterDisabledThreeSeconds"]["drops"]==0, f"Disabled Dewbell generated income or advanced its production clock: {economy_audit}"
+            assert economy_audit["pauseFrozen"], f"Paused simulation advanced production or game time: {economy_audit}"
+            assert economy_audit["deadProducer"]["dead"] and economy_audit["deadProducer"]["drops"]==0, f"A dead Dewbell continued to generate resources: {economy_audit}"
+            results["phase-11-economy-and-stage-schedule-audit"] = economy_audit
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
