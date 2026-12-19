@@ -112,7 +112,7 @@ def main():
             }""")
             assert enemy_behavior["movement"]["packCount"] >= 1 and enemy_behavior["movement"]["packBoost"] > 1, f"Walker pack behavior did not engage: {enemy_behavior}"
             assert enemy_behavior["movement"]["packSpeed"] > enemy_behavior["movement"]["soloSpeed"]*1.03, f"Pack momentum did not raise movement speed: {enemy_behavior}"
-            assert enemy_behavior["braking"]["speedAfter"] < enemy_behavior["braking"]["speedBefore"]*.25, f"Enemy did not decelerate after rooting: {enemy_behavior}
+            assert enemy_behavior["braking"]["speedAfter"] < enemy_behavior["braking"]["speedBefore"]*.25, f"Enemy did not decelerate after rooting: {enemy_behavior}"
             assert enemy_behavior["braking"]["travel"] < enemy_behavior["braking"]["speedBefore"]*.2, f"Enemy coast distance after rooting was not bounded: {enemy_behavior}"
             assert enemy_behavior["chargeTelegraph"] > .6, f"Armored charge did not telegraph: {enemy_behavior}"
             assert enemy_behavior["interruptedCharge"]["windup"] == 0 and enemy_behavior["interruptedCharge"]["effect"], f"A hit did not interrupt the armored charge: {enemy_behavior}"
