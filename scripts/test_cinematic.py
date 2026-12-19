@@ -175,6 +175,86 @@ def main():
             assert enemy_ai["targetPriority"]["castStarted"] and enemy_ai["targetPriority"]["mossDisabled"] > 0 and enemy_ai["targetPriority"]["shieldDisabled"] == 0, f"Hushcap did not prioritize the high-value ranged defender over the nearer shield: {enemy_ai}"
             results["enemy-formation-pack-cap-charge-damage-and-ai"] = enemy_ai
 
+            enemy_tactics = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              const reset=()=>{q.resetStage(0);q.startStage();s.paused=false;s.dew=12000;};
+
+              // The raider must re-score remaining lanes after its first scouting pass,
+              // not remain bound to the spawn-time snapshot.
+              reset();
+              q.placeDef("barkshield",0,1);
+              q.placeDef("thornlance",1,1);
+              q.spawnEnemy("raider",2);
+              const raider=s.enemies[s.enemies.length-1];
+              const firstTarget=s.defenders.find(d=>d.id===raider.flightTargetId);
+              const firstLane=firstTarget?.lane??-1;
+              q.placeDef("dewbell",4,1);
+              const lateDew=s.defenders.find(d=>d.type==="dewbell"&&d.lane===4);
+              raider.flightStage="orbit";raider.flightTimer=q.ENEMIES.raider.flightOrbit;
+              q.updateRaiderFlight(raider,1/60);
+              const raiderRescan={
+                firstLane,firstTargetType:firstTarget?.type??null,
+                nextTargetType:s.defenders.find(d=>d.id===raider.flightTargetId)?.type??null,
+                nextTargetLane:s.defenders.find(d=>d.id===raider.flightTargetId)?.lane??-1,
+                lateDewId:lateDew?.id??null,visitedLanes:raider.flightVisitedLanes,
+                stage:raider.flightStage
+              };
+
+              // Hushcap locks the selected target, retargets only after it disappears,
+              // and restarts the full telegraph before applying silence to the replacement.
+              reset();
+              q.placeDef("barkshield",2,2);
+              q.placeDef("mosskeeper",2,0);
+              q.placeDef("thornlance",2,1);
+              const shield=s.defenders.find(d=>d.type==="barkshield");
+              const moss=s.defenders.find(d=>d.type==="mosskeeper");
+              const thorn=s.defenders.find(d=>d.type==="thornlance");
+              q.spawnEnemy("disruptor",2);
+              const hush=s.enemies[s.enemies.length-1];
+              hush.x=shield.x+440;hush.y=shield.y;hush.special=0;hush.telegraph=0;hush.stagger=0;
+              q.step(1/60);
+              const firstLock=hush.telegraphTargetId;
+              const lockedStable=firstLock===moss.id;
+              moss.dead=true;
+              q.step(1/60);
+              const retarget={
+                targetId:hush.telegraphTargetId,expectedId:thorn.id,
+                restarted:hush.telegraph>1.72,telegraph:hush.telegraph
+              };
+              q.damageEnemy(hush,1,"spore",0,{vx:-120,vy:0});
+              const interrupt={telegraph:hush.telegraph,targetId:hush.telegraphTargetId,stagger:hush.stagger};
+
+              // Rootmaw previews its exact blast radius and ally set, then cancels the
+              // old strike if the marked primary blocker is removed during its wind-up.
+              reset();
+              q.placeDef("barkshield",2,1);
+              q.placeDef("dewbell",3,1);
+              const primary=s.defenders.find(d=>d.type==="barkshield");
+              const ally=s.defenders.find(d=>d.type==="dewbell");
+              q.spawnEnemy("siege",2);
+              const siege=s.enemies[s.enemies.length-1];
+              siege.x=primary.x+8;siege.y=primary.y;siege.attack=0;
+              q.step(1/60);
+              const preview=s.impacts.find(i=>i.kind==="siege-warning");
+              const warning={
+                windup:siege.windup,targetId:siege.windupTargetId,expectedId:primary.id,
+                radius:preview?.radius??0,targets:preview?.targets??[],allyId:ally.id
+              };
+              q.destroyDef(primary);
+              q.step(1/60);
+              const canceled={windup:siege.windup,targetId:siege.windupTargetId,
+                cancelEffect:s.impacts.some(i=>i.kind==="warning-cancel")};
+              return {raiderRescan,lockedStable,retarget,interrupt,warning,canceled};
+            }""")
+            assert enemy_tactics["raiderRescan"]["nextTargetType"] == "dewbell" and enemy_tactics["raiderRescan"]["nextTargetLane"] == 4, f"Mirewing did not adapt its remaining scout route to the newly planted high-value target: {enemy_tactics}"
+            assert enemy_tactics["lockedStable"], f"Hushcap did not initially lock the highest-value defender: {enemy_tactics}"
+            assert enemy_tactics["retarget"]["targetId"] == enemy_tactics["retarget"]["expectedId"] and enemy_tactics["retarget"]["restarted"], f"Hushcap did not restart a full warning after its target was removed: {enemy_tactics}"
+            assert enemy_tactics["interrupt"]["telegraph"] == 0 and enemy_tactics["interrupt"]["targetId"] is None, f"Spore hit did not clear the Hushcap telegraph lock: {enemy_tactics}"
+            assert enemy_tactics["warning"]["windup"] > 1 and enemy_tactics["warning"]["targetId"] == enemy_tactics["warning"]["expectedId"], f"Rootmaw warning did not lock its primary blocker: {enemy_tactics}"
+            assert abs(enemy_tactics["warning"]["radius"]-105) < 1e-8 and enemy_tactics["warning"]["allyId"] in enemy_tactics["warning"]["targets"], f"Rootmaw splash preview did not expose the real radius/affected ally set: {enemy_tactics}"
+            assert enemy_tactics["canceled"]["windup"] == 0 and enemy_tactics["canceled"]["targetId"] is None and enemy_tactics["canceled"]["cancelEffect"], f"Rootmaw did not cancel its marked slam when the target disappeared: {enemy_tactics}"
+            results["adaptive-raider-and-locked-telegraphs"] = enemy_tactics
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
