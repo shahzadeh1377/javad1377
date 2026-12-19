@@ -1589,8 +1589,8 @@ def main():
               }finally{Math.random=originalRandom;}
               return {runtimeWaves:waves,collectionInterval:15,variants:outcomes};
             }""")
-            assert one_producer_openers["runtimeWaves"].length==4 and one_producer_openers["runtimeWaves"].every(w=>w.events.every(e=>e.lane>=0&&e.lane<5&&e.at>=0)), f"Runtime Stage 3 wave schedule was not exported as a valid five-lane schedule: {one_producer_openers}"
-            assert one_producer_openers["variants"].length==4 and one_producer_openers["variants"].every(v=>v.producerCount==1&&v.openingCost==330&&v.expiredDrops==0&&v.exactLeakEvents.length==v.leaks), f"Phase18 single-producer matrix did not preserve the economy/instrumentation invariants: {one_producer_openers}"
+            assert len(one_producer_openers["runtimeWaves"])==4 and all(all(0<=event["lane"]<5 and event["at"]>=0 for event in wave["events"]) for wave in one_producer_openers["runtimeWaves"]), f"Runtime Stage 3 wave schedule was not exported as a valid five-lane schedule: {one_producer_openers}"
+            assert len(one_producer_openers["variants"])==4 and all(v["producerCount"]==1 and v["openingCost"]==330 and v["expiredDrops"]==0 and len(v["exactLeakEvents"])==v["leaks"] for v in one_producer_openers["variants"]), f"Phase18 single-producer matrix did not preserve the economy/instrumentation invariants: {one_producer_openers}"
             results["phase-18-one-producer-opening-matrix"] = one_producer_openers
 
             if errors:
