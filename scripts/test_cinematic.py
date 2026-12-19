@@ -57,9 +57,11 @@ def main():
               const enemy=q.spawnEnemy('walker',2);
               const target=s.enemies[s.enemies.length-1];
               target.x=defender.x+8;target.y=defender.y;target.attack=0;
-              const hpBefore=defender.hp;
-              for(let i=0;i<80;i++)q.step(1/60);
-              return {screen:s.screen,defenderHpBefore:hpBefore,defenderHpAfter:defender.hp,enemyAttackKind:target.attackKind,enemyAttackAnim:target.attackAnim,enemyCount:s.enemies.length,elapsed:s.elapsed};
+              const hpBefore=defender.hp,firstBlock={lane:target.lane,x:target.x,defX:defender.x,stopRange:q.ENEMIES.walker.stopRange};
+              q.step(1/60);
+              const afterFirst={stopped:target.stopped,attack:target.attack,attackAnim:target.attackAnim,attackKind:target.attackKind,attackTargetId:target.attackTargetId,targetId:defender.id,lane:target.lane,defLane:defender.lane,x:target.x,defX:defender.x};
+              for(let i=1;i<80;i++)q.step(1/60);
+              return {screen:s.screen,defenderHpBefore:hpBefore,defenderHpAfter:defender.hp,enemyAttackKind:target.attackKind,enemyAttackAnim:target.attackAnim,enemyCount:s.enemies.length,elapsed:s.elapsed,firstBlock,afterFirst,enemy:{dead:target.dead,dying:target.dying,attack:target.attack,stopped:target.stopped,hit:target.hit},defender:{dead:defender.dead,dying:defender.dying}};
             }""")
             assert gameplay["defenderHpAfter"] < gameplay["defenderHpBefore"], f"Enemy strike did not damage defender on strike frame: {gameplay}"
             results["combat-strike-frame"] = gameplay
