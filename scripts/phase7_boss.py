@@ -145,10 +145,10 @@ function advanceRootmawBossPhase(e){
   """
     patch(
         "add target-locked Rootmaw boss pulse with cancellation and counterplay",
-        "e.stopped=!!blocker;
-  if(blocker){",
-        "e.stopped=!!blocker;
-  " + boss_pulse + "if(blocker){"
+        """e.stopped=!!blocker;
+  if(blocker){""",
+        """e.stopped=!!blocker;
+  """ + boss_pulse + """if(blocker){"""
     )
 
     # Dedicated encounter readout: health, current phase and exposed-core timing.
