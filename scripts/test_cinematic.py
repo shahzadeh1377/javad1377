@@ -181,7 +181,14 @@ def main():
             }""")
             assert harvest_setup["plant"] is not None, f"Could not place plant for harvest test: {harvest_setup}"
             page.wait_for_timeout(120)
-            page.mouse.click(1044,99)  # visible shovel tool card
+            shovel_hit = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,regions=q.hitRegions();
+              const matches=regions.filter(h=>h.name==='selectShovel');
+              return {matches,screen:q.state.screen,paused:q.state.paused,visible:document.querySelector('canvas')?.getBoundingClientRect().toJSON()};
+            }""")
+            assert shovel_hit["matches"], f"Shovel control did not register a rendered hit region: {shovel_hit}"
+            shovel_box = shovel_hit["matches"][-1]
+            page.mouse.click(shovel_box["x"]+shovel_box["w"]/2,shovel_box["y"]+shovel_box["h"]/2)
             page.wait_for_timeout(80)
             selected_tool = page.evaluate("window.__GREEN_DEFENSE_QA__.state.selected")
             assert selected_tool == "__shovel__", f"Shovel card did not activate: {selected_tool}"
@@ -197,7 +204,7 @@ def main():
             assert harvest["dew"] == harvest_setup["dewBefore"] + expected_refund, f"Harvest refund mismatch: {harvest}"
             assert harvest["selected"] == "__shovel__", f"Shovel should stay selected for consecutive harvesting: {harvest}"
             assert harvest["retainedForDeath"] and not harvest["remaining"], f"Harvest did not play plant death lifecycle: {harvest}"
-            results["shovel-harvest-ui"] = {**harvest,"toolCardActivated":True,"refund":expected_refund}
+            results["shovel-harvest-ui"] = {**harvest,"toolCardActivated":True,"hitRegion":shovel_hit["matches"][-1],"refund":expected_refund}
 
             # Test every enemy's multi-angle renderer with bank, hit, and attack poses.
             enemy_views = page.evaluate("""() => {
