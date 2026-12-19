@@ -6,6 +6,7 @@ on:
       - animation-audio-phase-2
       - gameplay-polish-phase-3
       - gameplay-polish-phase-3-qa2
+      - enemy-director-phase-4
   workflow_dispatch:
 permissions:
   contents: write
@@ -38,7 +39,7 @@ jobs:
           gh release create "animation-cinematic-test-${GITHUB_RUN_NUMBER}" \
             "dist/GREEN_DEFENSE_CINEMATIC_TEST.html" \
             --title "GREEN DEFENSE Cinematic Animation Test #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, adaptive ambient/battle/boss music, enemy/lane/ETA tactical forecast, recommended counters, persistent stage-best records, and corrected gameplay guidance. Main branch and current public release remain unchanged." \
+            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, adaptive soundtrack, tactical forecast and records, expanded multi-lane wave groups, accelerating enemy movement, walker pack momentum, interruptible armored charge, threat-aware Hushcap targeting, and class-specific death effects. Main branch and current public release remain unchanged." \
             --prerelease --target "${GITHUB_SHA}"
       - name: Upload tested HTML and QA evidence
         if: always()
