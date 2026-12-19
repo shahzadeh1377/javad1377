@@ -10,7 +10,7 @@ Phase 4 focuses on how enemies enter, move, pressure lanes, choose targets, atta
 - **Formation spacing:** same-entry-lane enemies receive a controlled horizontal entrance offset to reduce sprite overlap.
 - **Kinetic movement:** ground enemies accelerate and decelerate rather than moving at a constant speed. Footstep animation phase advances from measured travel distance.
 - **Walker packs:** nearby walkers build a capped momentum bonus, producing up to 18% additional speed. A restrained trailing visual communicates the pack state.
-- **Armored charge:** Shardback telegraphs for 0.72 seconds, bursts forward for 0.86 seconds, and gets a short contact-damage bonus. A hit during wind-up interrupts the charge.
+- **Armored charge:** Shardback telegraphs for 0.72 seconds, bursts forward for 1.8 seconds, and gets a short contact-damage bonus. A hit during wind-up interrupts the charge.
 - **Smarter Hushcap:** its disable target is chosen by strategic value and distance, so it is more likely to disrupt important ranged or support defenders instead of only selecting the nearest target.
 - **Class-specific deaths:** walker foliage, raider wing fragments, armored crystal shards, disruptor arcane particles, and siege debris each use a distinct impact profile.
 - **Forecast integration:** simultaneous scheduled groups are counted and their lanes shown in the tactical forecast.
