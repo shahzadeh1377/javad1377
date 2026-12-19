@@ -1514,7 +1514,8 @@ def main():
                   defenderDeaths,leaksTimeline:leaks,exactLeakEvents:(s.qaLeakEvents||[]),maxEnemies,dewRemaining:s.dew,
                   dropsCollected:collected,dewCollected:collectedValue,expiredDrops:expiredIds.size,
                   collectionInterval,purchases,producerCount:purchases.filter(p=>p.id==="dewbell").length,
-                  unbuiltOrders:remaining
+                  unbuiltOrders:remaining,
+                  authoredStage3Waves:q.STAGES[2].waves.map((wave,index)=>({wave:index+1,events:wave.map(e=>({at:e[0],type:e[1],lane:e[2]}))}))
                 };
               }finally{Math.random=originalRandom;}
             }""")
@@ -1522,6 +1523,75 @@ def main():
             assert one_producer_matrix["expiredDrops"]==0 and one_producer_matrix["dropsCollected"]>0, f"15-second alternate-strategy collection window unexpectedly lost Dewlight: {one_producer_matrix}"
             assert len(one_producer_matrix["exactLeakEvents"])==one_producer_matrix["leaks"] and all(e["type"] and 0<=e["lane"]<5 and e["wave"]>=1 for e in one_producer_matrix["exactLeakEvents"]), f"Exact enemy leak instrumentation did not match every lost core life: {one_producer_matrix}"
             results["phase-16-one-producer-alternate-opening-diagnostics"] = one_producer_matrix
+
+            # Phase 18: compare single-Dewbell openers against the actual expanded runtime schedule.
+            one_producer_openers = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state,originalRandom=Math.random;
+              const definitions=[
+                {id:"cover-walker-lanes-1-3",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:1,col:4},{id:"thornlance",lane:3,col:4}],
+                  queue:[{id:"barkshield",lane:2,col:6},{id:"mosskeeper",lane:4,col:5},{id:"thornlance",lane:2,col:5},{id:"embercup",lane:1,col:6},{id:"bloomweaver",lane:2,col:7},{id:"barkshield",lane:0,col:6}]},
+                {id:"cover-core-and-center",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:2,col:4},{id:"thornlance",lane:3,col:4}],
+                  queue:[{id:"barkshield",lane:2,col:6},{id:"mosskeeper",lane:4,col:5},{id:"thornlance",lane:1,col:4},{id:"embercup",lane:2,col:5},{id:"bloomweaver",lane:2,col:7},{id:"barkshield",lane:0,col:6}]},
+                {id:"cover-raider-4-and-walker-1",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:4,col:4},{id:"thornlance",lane:1,col:4},{id:"thornlance",lane:2,col:4}],
+                  queue:[{id:"barkshield",lane:2,col:6},{id:"mosskeeper",lane:0,col:5},{id:"thornlance",lane:3,col:4},{id:"embercup",lane:4,col:6},{id:"bloomweaver",lane:2,col:7},{id:"barkshield",lane:4,col:6}]},
+                {id:"cover-moss-and-two-end-lanes",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:2,col:4},{id:"thornlance",lane:4,col:4}],
+                  queue:[{id:"barkshield",lane:2,col:6},{id:"mosskeeper",lane:3,col:5},{id:"thornlance",lane:1,col:4},{id:"embercup",lane:4,col:6},{id:"bloomweaver",lane:2,col:7},{id:"barkshield",lane:0,col:6}]}
+              ];
+              const waves=q.STAGES[2].waves.map((wave,index)=>({wave:index+1,events:wave.map(e=>({at:e[0],type:e[1],lane:e[2]}))}));
+              const outcomes=[];
+              q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
+              try{
+                for(let variant=0;variant<definitions.length;variant++){
+                  const plan=definitions[variant];
+                  let seed=(0x18b00b5+variant*0x9e3779b9)>>>0;
+                  Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+                  q.resetStage(2);s.qaLeakEvents=[];q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
+                  const purchases=[],openingCost=plan.opening.reduce((sum,item)=>sum+q.DEFENDERS.find(d=>d.id===item.id).cost,0);
+                  const place=(item,kind)=>{
+                    const count=s.defenders.length,before=s.dew;
+                    q.placeDef(item.id,item.lane,item.col);
+                    if(s.defenders.length>count){purchases.push({kind,id:item.id,lane:item.lane,col:item.col,at:Math.round(s.elapsed*100)/100,cost:before-s.dew,remainingDew:s.dew});return true;}
+                    return false;
+                  };
+                  for(const item of plan.opening)if(!place(item,"opening"))throw new Error("Phase18 "+plan.id+" opening purchase failed: "+JSON.stringify({item,dew:s.dew,purchases}));
+                  let queue=plan.queue.map(x=>({...x})),collected=0,collectedValue=0,maxEnemies=0,steps=0,nextCollectionAt=15;
+                  const collectionInterval=15,dt=1/30,maxSeconds=720,maxSteps=Math.ceil(maxSeconds/dt),expiredIds=new Set(),deathIds=new Set();
+                  for(;steps<maxSteps&&s.screen==="game";steps++){
+                    const priorDrops=s.drops.slice();q.step(dt);
+                    for(const drop of priorDrops)if(drop.dead&&drop.life<=0)expiredIds.add(drop.id);
+                    if(s.elapsed+1e-8>=nextCollectionAt){
+                      for(const drop of s.drops.slice())if(!drop.dead){q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                      while(nextCollectionAt<=s.elapsed+1e-8)nextCollectionAt+=collectionInterval;
+                    }
+                    for(const defender of s.defenders)if(defender.dead&&!deathIds.has(defender.id))deathIds.add(defender.id);
+                    for(let i=0;i<queue.length;){
+                      const item=queue[i],spec=q.DEFENDERS.find(x=>x.id===item.id),occupied=s.defenders.some(d=>!d.dead&&d.lane===item.lane&&d.col===item.col);
+                      if(spec&&s.dew>=spec.cost&&!occupied&&place(item,"earned")){queue.splice(i,1);continue;}
+                      i++;
+                    }
+                    maxEnemies=Math.max(maxEnemies,s.enemies.filter(e=>!e.dead&&e.dying<=0).length);
+                  }
+                  outcomes.push({
+                    strategy:plan.id,openingCost,openingRemaining:350-openingCost,
+                    screen:s.screen,victory:s.screen==="victory",defeat:s.screen==="defeat",timedOut:s.screen==="game",
+                    elapsed:Math.round(s.elapsed*100)/100,steps,wave:s.wave+1,waveTime:Math.round(s.waveTime*100)/100,
+                    lives:s.lives,leaks:3-s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
+                    defendersRemaining:s.defenders.filter(d=>!d.dead).length,destroyedDefenders:s.destroyedDefenders||0,
+                    defenderDeaths:deathIds.size,maxEnemies,dewRemaining:s.dew,dropsCollected:collected,dewCollected:collectedValue,expiredDrops:expiredIds.size,
+                    exactLeakEvents:s.qaLeakEvents||[],purchases,producerCount:purchases.filter(p=>p.id==="dewbell").length,
+                    unbuiltOrders:queue,collectionInterval
+                  });
+                }
+              }finally{Math.random=originalRandom;}
+              return {runtimeWaves:waves,collectionInterval:15,variants:outcomes};
+            }""")
+            assert one_producer_openers["runtimeWaves"].length==4 and one_producer_openers["runtimeWaves"].every(w=>w.events.every(e=>e.lane>=0&&e.lane<5&&e.at>=0)), f"Runtime Stage 3 wave schedule was not exported as a valid five-lane schedule: {one_producer_openers}"
+            assert one_producer_openers["variants"].length==4 and one_producer_openers["variants"].every(v=>v.producerCount==1&&v.openingCost==330&&v.expiredDrops==0&&v.exactLeakEvents.length==v.leaks), f"Phase18 single-producer matrix did not preserve the economy/instrumentation invariants: {one_producer_openers}"
+            results["phase-18-one-producer-opening-matrix"] = one_producer_openers
 
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
