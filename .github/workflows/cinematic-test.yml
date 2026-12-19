@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - animation-cinematic-pass-1
+      - animation-audio-phase-2
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,7 +11,7 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,10 +19,12 @@ jobs:
           python-version: "3.12"
       - name: Install browser test dependencies
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
           python -m pip install playwright
           python -m playwright install --with-deps chromium
-      - name: Build standalone cinematic test HTML
+      - name: Build standalone cinematic test HTML and embed CC0 audio
         run: python scripts/build_cinematic.py
       - name: Run real Chromium gameplay and rendering tests
         run: python scripts/test_cinematic.py
@@ -33,7 +36,7 @@ jobs:
           gh release create "animation-cinematic-test-${GITHUB_RUN_NUMBER}" \
             "dist/GREEN_DEFENSE_CINEMATIC_TEST.html" \
             --title "GREEN DEFENSE Cinematic Animation Test #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated Chromium-tested standalone HTML. Main branch and current public release remain unchanged." \
+            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, offline data-URI embedding, and adaptive ambient/battle/boss soundtrack. Main branch and current public release remain unchanged." \
             --prerelease --target "${GITHUB_SHA}"
       - name: Upload tested HTML and QA evidence
         if: always()
@@ -43,6 +46,7 @@ jobs:
           path: |
             dist/GREEN_DEFENSE_CINEMATIC_TEST.html
             dist/build-report.json
+            dist/audio-assets-report.json
             dist/qa-report.json
             dist/qa-screenshots/
           retention-days: 30
