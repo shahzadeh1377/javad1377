@@ -5,6 +5,7 @@ on:
       - animation-cinematic-pass-1
       - animation-audio-phase-2
       - gameplay-polish-phase-3
+      - gameplay-polish-phase-3-qa2
   workflow_dispatch:
 permissions:
   contents: write
