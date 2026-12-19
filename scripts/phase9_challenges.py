@@ -8,12 +8,29 @@ def replace_once(text: str, label: str, old: str, new: str) -> str:
     return text.replace(old, new, 1)
 
 
+def replace_within_range(text: str, label: str, start: str, end: str, old: str, new: str) -> str:
+    a = text.find(start)
+    b = text.find(end, a + len(start)) if a >= 0 else -1
+    if a < 0 or b <= a:
+        raise RuntimeError(f"{label}: function range not found")
+    segment = text[a:b]
+    count = segment.count(old)
+    if count != 1:
+        raise RuntimeError(f"{label}: expected exactly one in-function anchor, found {count}")
+    return text[:a] + segment.replace(old, new, 1) + text[b:]
+
+
 def enhance_garden_challenges(html: str) -> tuple[str, dict]:
     h, changes = html, []
 
     def patch(label: str, old: str, new: str) -> None:
         nonlocal h
         h = replace_once(h, label, old, new)
+        changes.append(label)
+
+    def patch_within(label: str, start: str, end: str, old: str, new: str) -> None:
+        nonlocal h
+        h = replace_within_range(h, label, start, end, old, new)
         changes.append(label)
 
     challenge_logic = """const GARDEN_CHALLENGE_DEFS={
@@ -100,10 +117,12 @@ loadGardenChallengeBook();
         challenge_logic + "function awardRootglassSigil(e){"
     )
 
-    patch(
-        "mark the unique shovel path as a voluntary harvest",
-        "state.dew+=refund;\\n  destroyDef(d);",
-        "state.dew+=refund;\\n  destroyDef(d,'harvest');"
+    patch_within(
+        "mark the shovel path as a voluntary harvest without changing other death sites",
+        "function removeDefAt(lane,col){",
+        "function selectShovel(){",
+        "destroyDef(d);",
+        "destroyDef(d,'harvest');"
     )
 
     patch(
