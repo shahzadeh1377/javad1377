@@ -147,58 +147,29 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
 
     # Rootmaw's target is locked when its wind-up begins. Removing that target cancels
     # the current strike and requires a fresh wind-up for the next blocker.
-    siege_old = """else if(e.type==='siege'){
-    if(e.windup>0){
-     e.windup=Math.max(0,e.windup-dt);
-     if(e.windup<=0){
-      const primaryDamage=damageDefender(blocker,spec.damage,'siege');e.attackAnim=.56;e.attackAnimMax=.56;e.impact=.3;
-      addImpact(blocker.x,blocker.y,'slam',1.4);addParticles(blocker.x,blocker.y,'#d1a47c',22,1.4);addFloat(blocker.x,blocker.y-38,'−'+Math.round(primaryDamage),'#ffc08c');
-      for(const ally of state.defenders){
-       if(ally===blocker||ally.dead)continue;
-       const dist=Math.hypot(ally.x-blocker.x,ally.y-blocker.y);
-       if(dist<=spec.splashRadius){const splash=damageDefender(ally,spec.splashDamage,'siege');addFloat(ally.x,ally.y-26,'−'+Math.round(splash),'#e2c29f');addParticles(ally.x,ally.y,'#c89d78',8,.6);if(ally.hp<=0)destroyDef(ally);}
-      }
-      if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.attack=spec.interval;sfx('blast');
-     }
-    }else{
-     e.attack-=dt;
-     if(e.attack<=0){e.windup=spec.windupTime;e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);addFloat(e.x,e.y-58,'کوبش در راه است','#ffd18a');}
-    }
-   }"""
-    siege_new = """else if(e.type==='siege'){
-    if(e.windup>0){
-     const locked=state.defenders.find(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0&&d.lane===e.lane);
-     if(!locked){
-      e.windup=0;e.windupTargetId=null;e.attack=.24;
-      addImpact(e.x,e.y,'warning-cancel',.55);
-      addFloat(e.x,e.y-55,'هدف جابه‌جا شد','#e7d0b4');
-     }else{
-      e.windup=Math.max(0,e.windup-dt);
-      if(e.windup<=0){
-       const primaryDamage=damageDefender(locked,spec.damage,'siege');e.attackAnim=.56;e.attackAnimMax=.56;e.impact=.3;
-       addImpact(locked.x,locked.y,'slam',1.4);addParticles(locked.x,locked.y,'#d1a47c',22,1.4);addFloat(locked.x,locked.y-38,'−'+Math.round(primaryDamage),'#ffc08c');
-       const affected=state.defenders.filter(ally=>ally!==locked&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-locked.x,ally.y-locked.y)<=spec.splashRadius);
-       state.impacts.push({x:locked.x,y:locked.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:locked.id,targets:affected.map(ally=>ally.id)});
-       for(const ally of affected){
-        const dist=Math.hypot(ally.x-locked.x,ally.y-locked.y);
-        if(dist<=spec.splashRadius){const splash=damageDefender(ally,spec.splashDamage,'siege');addFloat(ally.x,ally.y-26,'−'+Math.round(splash),'#e2c29f');addParticles(ally.x,ally.y,'#c89d78',8,.6);if(ally.hp<=0)destroyDef(ally);}
-       }
-       if(locked.hp<=0)destroyDef(locked);retaliateFromBarkshield(e,locked,spec);
-       e.windupTargetId=null;e.attack=spec.interval;sfx('blast');
-      }
-     }
-    }else{
-     e.attack-=dt;
-     if(e.attack<=0){
-      e.windup=spec.windupTime;e.windupTargetId=blocker.id;
+    patch(
+        "lock Rootmaw target and mark allies at wind-up start",
+        "e.windup=spec.windupTime;e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);",
+        """e.windup=spec.windupTime;e.windupTargetId=blocker.id;
       const previewTargets=state.defenders.filter(ally=>ally!==blocker&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-blocker.x,ally.y-blocker.y)<=spec.splashRadius).map(ally=>ally.id);
       state.impacts.push({x:blocker.x,y:blocker.y,kind:'siege-warning',age:0,life:spec.windupTime,max:spec.windupTime,radius:spec.splashRadius,targetId:blocker.id,targets:previewTargets});
-      e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;
-      addImpact(e.x,e.y,'warning',1.0);addFloat(e.x,e.y-58,'کوبش در راه است','#ffd18a');
-     }
-    }
-   }"""
-    patch("lock Rootmaw slam target and compute the real splash preview", siege_old, siege_new)
+      e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);"""
+    )
+    patch(
+        "only resolve Rootmaw slam against its locked target",
+        "if(e.windup<=0){\\n      const primaryDamage=damageDefender(blocker,spec.damage,'siege');",
+        "if(e.windup<=0&&blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){\\n      const primaryDamage=damageDefender(blocker,spec.damage,'siege');"
+    )
+    patch(
+        "render actual Rootmaw blast footprint at impact",
+        "addImpact(blocker.x,blocker.y,'slam',1.4);",
+        "addImpact(blocker.x,blocker.y,'slam',1.4);\\n      const impactTargets=state.defenders.filter(ally=>ally!==blocker&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-blocker.x,ally.y-blocker.y)<=spec.splashRadius).map(ally=>ally.id);\\n      state.impacts.push({x:blocker.x,y:blocker.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:blocker.id,targets:impactTargets});"
+    )
+    patch(
+        "clear Rootmaw target lock after committed slam",
+        "if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.attack=spec.interval;sfx('blast');",
+        "if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.windupTargetId=null;e.attack=spec.interval;sfx('blast');"
+    )
 
     patch(
         "cancel Rootmaw wind-up if its locked target is removed",
