@@ -11,6 +11,7 @@ from phase7_boss import enhance_boss_encounter
 from phase8_progression import enhance_boss_progression
 from phase9_challenges import enhance_garden_challenges
 from phase10_quality import audit_quality_surface
+from phase11_economy import audit_economy_surface
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1250,7 +1251,7 @@ function resetStage(index){"""
     qa_hook = """
 if(new URLSearchParams(location.search).get('qa')==='1'){
  window.__GREEN_DEFENSE_QA__=Object.freeze({
-  state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,ENEMIES,DEFENDERS,
+  state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,collectDrop,ENEMIES,DEFENDERS,STAGES,
   updateRigAnimation,resolveEnemyStrike,updateRaiderFlight,planRaiderRoute,beginRaiderOrbit,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,loadAudioSamples,refreshMusicScene,hitRegions:()=>hits.map(h=>({x:h.x,y:h.y,w:h.w,h:h.h,name:h.fn?.name||''})),clientPointForLogical:(x,y)=>{const r=canvas.getBoundingClientRect();return {x:r.left+view.ox+x*view.scale,y:r.top+view.oy+y*view.scale,scale:view.scale,ox:view.ox,oy:view.oy,rect:{left:r.left,top:r.top,width:r.width,height:r.height}}},topElementAtClient:(x,y)=>{const e=document.elementFromPoint(x,y);return {tag:e?.tagName||'',id:e?.id||'',cls:typeof e?.className==='string'?e.className:'',canvas:e===canvas}},
   step(dt){const wasPaused=state.paused;state.paused=false;sim(dt);state.paused=wasPaused;}
  });
@@ -1297,6 +1298,7 @@ def main():
     upgraded, audio_report = embed_audio_assets(upgraded, OUT_DIR)
     changes.append("20 pinned CC0 audio assets embedded for offline playback")
     upgraded, quality_audit_report = audit_quality_surface(upgraded)
+    upgraded, economy_audit_report = audit_economy_surface(upgraded)
     OUT.write_text(upgraded, encoding="utf-8")
     report = {
         "source": SOURCE.name,
@@ -1315,7 +1317,8 @@ def main():
         "boss_progression_phase_8": progression_report,
         "garden_challenges_phase_9": challenge_report,
         "fine_grained_quality_phase_10": quality_audit_report,
-        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, challenge-book reload, profile/schema boundaries, storage failure handling, death idempotency, mobile touch input, responsive viewport integrity, adaptive enemy AI/telegraphs, records, and audio checks passed"
+        "economy_phase_11": economy_audit_report,
+        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, profile/schema boundaries, storage failure handling, defender-loss accounting, economy contracts and Dewbell payback windows, purchase/refund rules, real mobile touch input, responsive viewport integrity, adaptive enemy AI/telegraphs, records, and audio checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
