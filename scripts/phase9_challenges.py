@@ -102,8 +102,11 @@ loadGardenChallengeBook();
 
     patch(
         "count only combat losses of defenders toward the untouched-garden oath",
-        "function destroyDef(d){if(d.dead)return;d.dead=true;",
-        "function destroyDef(d){if(d.dead)return;state.destroyedDefenders=(state.destroyedDefenders||0)+1;d.dead=true;"
+        """if(d.dead||d.dying>0)return;
+ d.dead=true;d.dying=.75;d.attackAnim=0;d.attackKind=null;d.muzzleFlash=0;""",
+        """if(d.dead||d.dying>0)return;
+ state.destroyedDefenders=(state.destroyedDefenders||0)+1;
+ d.dead=true;d.dying=.75;d.attackAnim=0;d.attackKind=null;d.muzzleFlash=0;"""
     )
 
     patch(
