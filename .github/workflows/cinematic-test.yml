@@ -8,6 +8,7 @@ on:
       - gameplay-polish-phase-3
       - gameplay-polish-phase-3-qa2
       - enemy-director-phase-4
+      - enemy-director-phase-4-qa2
   workflow_dispatch:
 permissions:
   contents: write
