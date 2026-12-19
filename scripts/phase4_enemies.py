@@ -50,7 +50,7 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
     patch(
         "offset same-lane entrances into visible formations",
         "const d=ENEMIES[type],id=state.nextId++,spawnX=BOARD.x+BOARD.w+52,baseY=laneGroundY(lane);",
-        "const d=ENEMIES[type],id=state.nextId++,laneStack=state.enemies.filter(v=>!v.dead&&(v.dying||0)<=0&&(v.entryLane??v.lane)===lane).length,formationSlot=Math.min(3,laneStack),spawnX=BOARD.x+BOARD.w+52+formationSlot*24,baseY=laneGroundY(lane);"
+        "const d=ENEMIES[type],id=state.nextId++,laneStack=state.enemies.filter(v=>!v.dead&&(v.dying||0)<=0&&(v.entryLane??v.lane)===lane).length,formationSlot=Math.min(8,laneStack),spawnX=BOARD.x+BOARD.w+52+formationSlot*24,baseY=laneGroundY(lane);"
     )
     patch(
         "initialize locomotion and charge state for each enemy",
