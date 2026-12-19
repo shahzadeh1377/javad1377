@@ -1,5 +1,5 @@
 name: Build and test cinematic HTML
-# Enemy director phase 4 verification: rerun on each phase-four code push (inertial locomotion and interrupt QA).
+# Enemy director phase 4 verification: rerun on each phase-four code push (braking assertion syntax fix).
 on:
   push:
     branches:
