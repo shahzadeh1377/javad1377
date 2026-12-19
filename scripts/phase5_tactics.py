@@ -104,12 +104,12 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
     hush_new = """if(e.type==='disruptor'&&e.stagger<=0){
    const targetAhead=()=>{
     const value={mosskeeper:6.2,thornlance:5.7,embercup:5.3,bloomweaver:4.7,barkshield:1.8,dewbell:1.2};
-    const candidates=state.defenders.filter(d=>!d.dead&&d.dying<=0&&d.lane===e.lane&&d.x<e.x&&e.x-d.x<=spec.abilityRange);
+    const candidates=state.defenders.filter(d=>!d.dead&&d.lane===e.lane&&d.x<e.x&&e.x-d.x<=spec.abilityRange);
     const score=d=>(value[d.type]||1)-((e.x-d.x)/Math.max(1,spec.abilityRange))*.9+(1-d.hp/Math.max(1,d.maxHp))*.45;
     return candidates.sort((a,b)=>score(b)-score(a))[0]||null;
    };
    if(e.telegraph>0){
-    const locked=state.defenders.find(d=>d.id===e.telegraphTargetId&&!d.dead&&d.dying<=0&&d.lane===e.lane);
+    const locked=state.defenders.find(d=>d.id===e.telegraphTargetId&&!d.dead&&d.lane===e.lane);
     if(!locked){
      const replacement=targetAhead();
      if(replacement){
@@ -151,7 +151,7 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
         "lock Rootmaw target and mark allies at wind-up start",
         "e.windup=spec.windupTime;e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);",
         """e.windup=spec.windupTime;e.windupTargetId=blocker.id;
-      const previewTargets=state.defenders.filter(ally=>ally!==blocker&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-blocker.x,ally.y-blocker.y)<=spec.splashRadius).map(ally=>ally.id);
+      const previewTargets=state.defenders.filter(ally=>ally!==blocker&&!ally.dead&&Math.hypot(ally.x-blocker.x,ally.y-blocker.y)<=spec.splashRadius).map(ally=>ally.id);
       state.impacts.push({x:blocker.x,y:blocker.y,kind:'siege-warning',age:0,life:spec.windupTime,max:spec.windupTime,radius:spec.splashRadius,targetId:blocker.id,targets:previewTargets});
       e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);"""
     )
@@ -161,7 +161,7 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
       e.attackAnim=.82;e.attackAnimMax=.82;e.attackHitFired=false;
       e.attackTargetId=blocker.id;e.attackKind='siege';e.attack=spec.interval;
      }""",
-        """if(e.windup<=0&&blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){
+        """if(e.windup<=0&&blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead)){
       e.attackAnim=.82;e.attackAnimMax=.82;e.attackHitFired=false;
       e.attackTargetId=blocker.id;e.attackKind='siege';e.attack=spec.interval;
      }"""
@@ -177,7 +177,7 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
     patch(
         "render actual Rootmaw blast footprint at the strike event",
         "const primaryDamage=damageDefender(target,spec.damage,'siege');e.impact=.3;",
-        """const blastTargets=state.defenders.filter(ally=>ally!==target&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-target.x,ally.y-target.y)<=spec.splashRadius).map(ally=>ally.id);
+        """const blastTargets=state.defenders.filter(ally=>ally!==target&&!ally.dead&&Math.hypot(ally.x-target.x,ally.y-target.y)<=spec.splashRadius).map(ally=>ally.id);
   state.impacts.push({x:target.x,y:target.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:target.id,targets:blastTargets});
   const primaryDamage=damageDefender(target,spec.damage,'siege');e.impact=.3;"""
     )
@@ -185,10 +185,10 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
     patch(
         "cancel Rootmaw wind-up if its locked target is removed",
         "  const blocker=state.defenders.filter(d=>!d.dead&&d.lane===e.lane&&d.x<=e.x+4&&e.x-d.x<=spec.stopRange).sort((a,b)=>b.x-a.x)[0];",
-        """  if(e.type==='siege'&&e.windup>0&&!state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){
+        """  if(e.type==='siege'&&e.windup>0&&!state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead)){
    e.windup=0;e.windupTargetId=null;e.attack=.24;addImpact(e.x,e.y,'warning-cancel',.55);
   }
-  const blocker=state.defenders.filter(d=>!d.dead&&d.dying<=0&&d.lane===e.lane&&d.x<=e.x+4&&e.x-d.x<=spec.stopRange).sort((a,b)=>b.x-a.x)[0];"""
+  const blocker=state.defenders.filter(d=>!d.dead&&d.lane===e.lane&&d.x<=e.x+4&&e.x-d.x<=spec.stopRange).sort((a,b)=>b.x-a.x)[0];"""
     )
 
     # Show the selected Hushcap/Shardback target instead of a generic ring around the caster.
@@ -197,7 +197,7 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
         "const flightH=airborne?(e.flightHeight||0):0;\n let bob=0,rot=0,sx=1,sy=1;",
         """const flightH=airborne?(e.flightHeight||0):0;
  if(type==='disruptor'&&tele>0&&e?.telegraphTargetId){
-  const target=state.defenders.find(d=>d.id===e.telegraphTargetId&&!d.dead&&d.dying<=0);
+  const target=state.defenders.find(d=>d.id===e.telegraphTargetId&&!d.dead);
   if(target){
    c.save();c.globalAlpha=.42+.42*tele;c.strokeStyle='#c9a7ef';c.lineWidth=2.1;c.setLineDash([6,7]);
    c.beginPath();c.moveTo(x,y-flightH-24);c.quadraticCurveTo((x+target.x)*.5,Math.min(y-flightH,target.y)-48,target.x,target.y-27);c.stroke();c.setLineDash([]);
@@ -205,7 +205,7 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
   }
  }
  if(type==='armored'&&chargeWind>0&&e?.attackTargetId){
-  const target=state.defenders.find(d=>d.id===e.attackTargetId&&!d.dead&&d.dying<=0);
+  const target=state.defenders.find(d=>d.id===e.attackTargetId&&!d.dead);
   if(target){
    c.save();c.globalAlpha=.38+.52*chargeWind;c.strokeStyle='#d9f0ff';c.lineWidth=2.5;c.setLineDash([8,6]);
    c.beginPath();c.moveTo(x-12,y-flightH-16);c.lineTo(target.x,target.y-23);c.stroke();c.setLineDash([]);
@@ -220,7 +220,7 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
         "render Rootmaw splash warning and impact radii",
         " }else if(fx.kind==='ward'){",
         """ }else if(fx.kind==='siege-warning'||fx.kind==='siege-impact'){
-  const target=state.defenders.find(d=>d.id===fx.targetId&&!d.dead&&d.dying<=0);
+  const target=state.defenders.find(d=>d.id===fx.targetId&&!d.dead);
   if(fx.kind==='siege-warning'&&!target){ctx.restore();return;}
   const radius=fx.radius||105,blast=fx.kind==='siege-impact';
   const ring=blast?radius*(.12+.88*p):radius*(.94+.06*Math.sin(fx.age*18));
