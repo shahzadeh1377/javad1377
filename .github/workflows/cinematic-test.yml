@@ -12,6 +12,7 @@ on:
       - enemy-tactics-phase-5
       - enemy-coordination-phase-6
       - boss-encounters-phase-7
+      - boss-progression-phase-8
   workflow_dispatch:
 permissions:
   contents: write
@@ -44,7 +45,7 @@ jobs:
           gh release create "animation-cinematic-test-${GITHUB_RUN_NUMBER}" \
             "dist/GREEN_DEFENSE_CINEMATIC_TEST.html" \
             --title "GREEN DEFENSE Cinematic Animation Test #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, adaptive soundtrack, tactical forecast and records, expanded multi-lane wave groups, accelerating enemy movement, walker pack momentum, interruptible armored charge, adaptive Mirewing scouting, locked target-aware Hushcap telegraphs, Rootmaw splash-radius previews and retarget cancellation, recon-to-suppression squad relays, capped Shardback breach follow-through for Greyling packs, a three-phase Ancient Rootmaw final boss with a visible health/phase HUD, target-locked root pulses, exposed-core damage windows and spore interruption, and class-specific death effects. Main branch and current public release remain unchanged." \
+            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, adaptive soundtrack, tactical forecast and records, expanded multi-lane wave groups, accelerating enemy movement, walker pack momentum, interruptible armored charge, adaptive Mirewing scouting, locked target-aware Hushcap telegraphs, Rootmaw splash-radius previews and retarget cancellation, recon-to-suppression squad relays, capped Shardback breach follow-through for Greyling packs, a three-phase Ancient Rootmaw final boss with a visible health/phase HUD, target-locked root pulses, exposed-core damage windows and spore interruption, a first-clear Rootglass Sigil saved in a versioned local profile with replay-safe one-time awarding and victory/collection UI (cosmetic milestone only; no stat bonuses), and class-specific death effects. Main branch and current public release remain unchanged." \
             --prerelease --target "${GITHUB_SHA}"
       - name: Upload tested HTML and QA evidence
         if: always()
