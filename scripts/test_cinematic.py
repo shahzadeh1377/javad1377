@@ -796,6 +796,7 @@ def main():
                 for(let i=0;i<limit&&!predicate();i++)q.step(1/60);
                 return {elapsed:s.elapsed,found:predicate()};
               };
+              const advanceFor=seconds=>{for(let i=0;i<Math.ceil(seconds*60);i++)q.step(1/60);};
               const firstWait=advanceUntil(()=>s.drops.length>0,24);
               const firstDrop=s.drops.find(d=>!d.dead);
               const firstAt=s.elapsed;
@@ -815,7 +816,7 @@ def main():
               const thirdDrop=s.drops.find(d=>!d.dead);
               const thirdAt=s.elapsed,thirdLife=thirdDrop?.life??null;
               const dewBeforeExpiry=s.dew;
-              if(thirdDrop)q.step(18.2);
+              if(thirdDrop)advanceFor(18.2);
               const expired=!s.drops.some(d=>d.id===thirdDrop?.id);
               const afterExpiry={dew:s.dew,unchanged:s.dew===dewBeforeExpiry,drops:s.drops.length};
 
