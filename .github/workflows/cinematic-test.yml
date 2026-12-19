@@ -1,5 +1,5 @@
 name: Build and test cinematic HTML
-# Enemy director phase 4 verification: rerun on each phase-four code push.
+# Enemy director phase 4 verification: rerun on each phase-four code push (death sound anchor fix).
 on:
   push:
     branches:
