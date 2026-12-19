@@ -1047,6 +1047,11 @@ function startMusic(){
 }
 """
     )
+    once(
+        "audio unlock failures never block gameplay pointer input",
+        "const p=pointer(e);audioInit(); if(state.audio?.state==='suspended')state.audio.resume();",
+        "const p=pointer(e);try{audioInit();if(state.audio?.state==='suspended'){const unlock=state.audio.resume?.();unlock?.catch?.(err=>console.warn('Audio unlock failed',err));}}catch(err){console.warn('Audio unlock failed',err);}"
+    )
     # QA-only access is compiled into this test build and disabled in ordinary launches.
     script_end = h.rfind("</script>")
     close = h.rfind("})();", 0, script_end)
