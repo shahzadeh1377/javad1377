@@ -98,7 +98,7 @@ def main():
                 for(const [index,type] of ["walker","raider","armored","disruptor","siege"].entries()){
                     const id=spawnId(type,index);
                     const e=findEnemy(id);
-                    q.damageEnemy(e,e.hp+5,"normal");
+                    q.damageEnemy(e,e.hp+5,"normal",1); // pierce armor so the effect test isolates death rendering
                 }
                 const fx=q.state.impacts.filter(i=>String(i.kind).startsWith("enemy-death-")).map(i=>i.kind).sort();
 
