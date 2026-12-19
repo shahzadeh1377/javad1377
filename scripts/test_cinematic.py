@@ -1,4 +1,5 @@
 from pathlib import Path
+# QA pass: transparent-frame blending, every character clip, attack interruption, and siege splash.
 import json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
