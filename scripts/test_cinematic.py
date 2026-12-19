@@ -609,10 +609,10 @@ def main():
 
               // Five real final-boss victories independently rank the Rootglass contract to gold.
               const bossRuns=[];
-              for(let i=0;i<5;i++)bossRuns.push(completeAttempt({stage:2,lives:2,dew:180,boss:true}));
+              for(let i=0;i<5;i++)bossRuns.push(completeAttempt({stage:2,lives:3,dew:270,boss:true}));
               const final=q.challengeBookSummary();
               const stored=JSON.parse(localStorage.getItem("greenDefenseChallengeBookV1")||"null");
-              s.screen="stages";
+              s.screen="challenges";
               return {first,duplicate,failed,afterFailed,afterPerfect,final,stored,
                 lossesOnLastBossRun:s.destroyedDefenders,
                 bossRuns:bossRuns.length,
