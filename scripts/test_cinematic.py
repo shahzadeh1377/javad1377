@@ -240,17 +240,30 @@ def main():
             page.wait_for_timeout(100)
             menu_ui = page.evaluate("({paused:window.__GREEN_DEFENSE_QA__.state.paused,screen:window.__GREEN_DEFENSE_QA__.state.screen})")
             assert not menu_ui["paused"] and menu_ui["screen"] == "menu", f"Pause menu return failed: {menu_ui}"
-            q_sound = page.evaluate("""() => {
-              const q=window.__GREEN_DEFENSE_QA__;q.audioInit();q.startMusic();
-              ['blast','shovel','enemySpawn','enemyDeath','heavyStep','armoredStep','raiderStep','plant','collect','siegeCharge','win'].forEach((kind,i)=>q.sfx(kind,220+i*82,.92));
-              return {audioCreated:!!q.state.audio,sfxEnabled:q.state.sfxOn,diagnostics:q.audioDiagnostics(),musicStep:q.state.musicStep||0};
+            q_sound = page.evaluate("""async () => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              q.stopMusic();q.resetStage(0);q.startStage();s.paused=false;
+              q.audioInit();
+              const samplesReady=await q.loadAudioSamples();
+              q.startMusic();
+              s.enemies=[{type:'walker',dead:false,dying:0}];q.refreshMusicScene();
+              const battle=q.audioDiagnostics().musicTrack;
+              s.enemies=[{type:'siege',dead:false,dying:0}];q.refreshMusicScene();
+              const boss=q.audioDiagnostics().musicTrack;
+              s.enemies=[];q.refreshMusicScene();
+              const calm=q.audioDiagnostics().musicTrack;
+              ['blast','shovel','enemySpawn','enemyDeath','heavyStep','armoredStep','raiderStep','softStep','plant','collect','siegeCharge','win'].forEach((kind,i)=>q.sfx(kind,220+i*82,.92));
+              return {audioCreated:!!s.audio,sfxEnabled:s.sfxOn,samplesReady,battle,boss,calm,diagnostics:q.audioDiagnostics()};
             }""")
-            page.wait_for_timeout(720)
-            q_sound["afterTick"] = page.evaluate("({diagnostics:window.__GREEN_DEFENSE_QA__.audioDiagnostics(),musicStep:window.__GREEN_DEFENSE_QA__.state.musicStep||0})")
-            assert q_sound["audioCreated"], f"WebAudio context did not initialize: {q_sound}"
-            assert q_sound["diagnostics"]["graphReady"] and all(q_sound["diagnostics"]["buses"].values()) and q_sound["diagnostics"]["noiseReady"], f"Audio mixer/limiter/room graph did not initialize: {q_sound}"
-            assert q_sound["diagnostics"]["events"] >= 10 and q_sound["diagnostics"]["voices"] >= 10, f"Layered audio voices were not scheduled: {q_sound}"
-            assert q_sound["diagnostics"]["musicVoices"] >= 5 and q_sound["afterTick"]["musicStep"] >= 2, f"Adaptive music did not start/tick: {q_sound}"
+            page.wait_for_timeout(700)
+            q_sound["afterTick"] = page.evaluate("window.__GREEN_DEFENSE_QA__.audioDiagnostics()")
+            assert q_sound["audioCreated"] and q_sound["samplesReady"], f"Recorded audio samples did not decode: {q_sound}"
+            assert q_sound["diagnostics"]["graphReady"] and all(q_sound["diagnostics"]["buses"].values()), f"Audio mixer/limiter graph did not initialize: {q_sound}"
+            assert q_sound["diagnostics"]["samplesReady"] and q_sound["diagnostics"]["embeddedSamples"] >= 20 and q_sound["diagnostics"]["decodedSamples"] == q_sound["diagnostics"]["embeddedSamples"], f"Not all embedded samples decoded: {q_sound}"
+            assert q_sound["battle"] == "musicBattle" and q_sound["boss"] == "musicBoss" and q_sound["calm"] is None, f"Adaptive soundtrack did not switch across combat states: {q_sound}"
+            assert q_sound["diagnostics"]["events"] >= 10 and q_sound["diagnostics"]["voices"] >= 15, f"Recorded foley events were not scheduled: {q_sound}"
+            assert q_sound["afterTick"]["musicTransitions"] >= 3 and q_sound["afterTick"]["musicVoices"] >= 1, f"Crossfaded music scheduler did not run: {q_sound}"
+            assert not q_sound["afterTick"]["decodeError"], f"Audio decode error: {q_sound}"
             results["pause-menu-and-sound"] = {"pause":pause_ui,"mainMenu":menu_ui,"audio":q_sound}
             page.screenshot(path=str(SCREENSHOTS/"main-menu-after-pause.png"), full_page=True)
 
