@@ -82,7 +82,7 @@ def main():
               const settled={speed:Math.abs(e.vx),clip:e.rigClip,time:e.entryTime};
               return {spawnX,finalX:e.x,first,middle,settled,entryDuration:e.entryDuration};
             }""")
-            assert entry["first"]["clip"] == "entry", f"Enemy skipped its entrance anticipation: {entry}"
+            assert entry["first"]["clip"] == "walk", f"Enemy did not use the foot-phase-synced walk atlas during entry: {entry}"
             assert 0 < entry["first"]["speed"] < entry["middle"]["speed"] < entry["settled"]["speed"], f"Enemy root motion did not accelerate naturally: {entry}"
             assert entry["settled"]["clip"] == "walk", f"Enemy did not settle into the locomotion loop: {entry}"
             assert entry["finalX"] < entry["spawnX"], f"Enemy did not move forward from its spawn: {entry}"
