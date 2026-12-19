@@ -62,21 +62,34 @@ def main():
                 solo.x=1000;packA.x=1000;packB.x=1120;
                 q.step(.4);
                 const movement={soloSpeed:solo.moveSpeed,packSpeed:packA.moveSpeed,packCount:packA.packCount,packBoost:packA.packBoost,soloWalk:solo.walk,packWalk:packA.walk};
+                const speedBeforeBrake=packA.moveSpeed,brakeStartX=packA.x;
+                packA.rooted=.5;q.step(.2);
+                const braking={speedBefore:speedBeforeBrake,speedAfter:packA.moveSpeed,travel:brakeStartX-packA.x};
 
                 q.resetStage(0);
                 q.startStage();
                 q.placeDef("barkshield",2,1);
-                const armoredId=q.spawnEnemy("armored",2);
-                const armored=findEnemy(armoredId);
                 const shield=q.state.defenders[0];
-                armored.x=shield.x+95;
-                armored.chargeCooldown=0;
+                const interruptId=q.spawnEnemy("armored",2);
+                let armored=findEnemy(interruptId);
+                armored.x=shield.x+95;armored.chargeCooldown=0;
                 q.step(1/60);
                 const chargeTelegraph=armored.chargeWindup;
-                for(let i=0;i<44;i++)q.step(1/60);
+                q.damageEnemy(armored,1,"thorn",0,{vx:-300,vy:0});
+                const interruptedCharge={windup:armored.chargeWindup,effect:q.state.impacts.some(i=>i.kind==="charge-interrupt")};
+
+                q.resetStage(0);
+                q.startStage();
+                q.placeDef("barkshield",2,1);
+                const chargeShield=q.state.defenders[0];
+                const armoredId=q.spawnEnemy("armored",2);
+                armored=findEnemy(armoredId);
+                armored.x=chargeShield.x+95;armored.chargeCooldown=0;
+                q.step(1/60);
+                for(let i=44;i>0;i--)q.step(1/60);
                 const chargeAfterWindup={windup:armored.chargeWindup,burst:armored.chargeBurst,moveSpeed:armored.moveSpeed};
                 const chargeStartX=armored.x;
-                for(let i=0;i<22;i++)q.step(1/60);
+                for(let i=22;i>0;i--)q.step(1/60);
                 const chargeRun={distance:chargeStartX-armored.x,burst:armored.chargeBurst,moveSpeed:armored.moveSpeed};
 
                 q.resetStage(0);
@@ -95,11 +108,14 @@ def main():
                 const forecast=q.getThreatForecast();
                 q.step(1/60);
                 const simultaneous=q.state.enemies.map(e=>({type:e.type,lane:e.lane,entryLane:e.entryLane,x:e.x}));
-                return {movement,chargeTelegraph,chargeAfterWindup,chargeRun,fx,waveCounts,forecast,simultaneous};
+                return {movement,braking,chargeTelegraph,interruptedCharge,chargeAfterWindup,chargeRun,fx,waveCounts,forecast,simultaneous};
             }""")
             assert enemy_behavior["movement"]["packCount"] >= 1 and enemy_behavior["movement"]["packBoost"] > 1, f"Walker pack behavior did not engage: {enemy_behavior}"
             assert enemy_behavior["movement"]["packSpeed"] > enemy_behavior["movement"]["soloSpeed"]*1.03, f"Pack momentum did not raise movement speed: {enemy_behavior}"
+            assert enemy_behavior["braking"]["speedAfter"] < enemy_behavior["braking"]["speedBefore"]*.25, f"Enemy did not decelerate after rooting: {enemy_behavior}
+            assert enemy_behavior["braking"]["travel"] < enemy_behavior["braking"]["speedBefore"]*.2, f"Enemy coast distance after rooting was not bounded: {enemy_behavior}"
             assert enemy_behavior["chargeTelegraph"] > .6, f"Armored charge did not telegraph: {enemy_behavior}"
+            assert enemy_behavior["interruptedCharge"]["windup"] == 0 and enemy_behavior["interruptedCharge"]["effect"], f"A hit did not interrupt the armored charge: {enemy_behavior}"
             assert enemy_behavior["chargeAfterWindup"]["burst"] > .5, f"Armored charge burst did not activate: {enemy_behavior}"
             assert enemy_behavior["chargeRun"]["distance"] > 1.5, f"Armored charge did not produce visible forward motion: {enemy_behavior}"
             assert set(enemy_behavior["fx"]) == {"enemy-death-armored","enemy-death-disruptor","enemy-death-raider","enemy-death-siege","enemy-death-walker"}, f"Enemy-specific death effects missing: {enemy_behavior}"
