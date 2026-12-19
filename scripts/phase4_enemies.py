@@ -123,8 +123,7 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
     patch(
         "replace constant-speed enemy movement with acceleration, deceleration, and pack momentum",
         """const slowFactor=e.slow>0?clamp(e.slowFactor||.55,.25,1):1;
-   const entryProgress=clamp((e.entryTime||0)/Math.max(.01,e.entryDuration||.75),0,1);
-   const entryAcceleration=.18+.82*(entryProgress*entryProgress*(3-2*entryProgress));
+   const entryProgress=clamp((e.entryTime||0)/Math.max(.01,e.entryDuration||.75),0,1);const entryAcceleration=.18+.82*(entryProgress*entryProgress*(3-2*entryProgress));
    const movementFactor=e.rooted>0||e.hitStun>0||e.hitStop>0?0:slowFactor*entryAcceleration;
    if(e.knockback>3&&e.hitStun<=0){e.x+=(e.knockbackDir||1)*e.knockback*dt;}
    else if(movementFactor>0){
