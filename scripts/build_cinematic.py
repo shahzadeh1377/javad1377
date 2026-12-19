@@ -37,40 +37,56 @@ def upgrade(source: str) -> tuple[str, list[str]]:
 
     # Temporal interpolation between adjacent baked frames.
     span(
-        "subframe atlas interpolation",
+        "subframe atlas interpolation in transparent buffer",
         "function drawOne(c,a,clip,time,x,y,w,h,alpha=1){",
-        "\nfunction drawAtlas(",
-        """function drawOne(c,a,clip,time,x,y,w,h,alpha=1){
+        "\\nfunction drawAtlas(",
+        """const FRAME_BLEND_BUFFER=document.createElement('canvas');
+const POSE_BLEND_BUFFER=document.createElement('canvas');
+function sizeBlendBuffer(canvas,w,h){
+ const bw=Math.max(1,Math.ceil(Math.abs(w))),bh=Math.max(1,Math.ceil(Math.abs(h)));
+ if(canvas.width!==bw)canvas.width=bw;
+ if(canvas.height!==bh)canvas.height=bh;
+ return {ctx:canvas.getContext('2d',{alpha:true}),width:bw,height:bh};
+}
+function drawOne(c,a,clip,time,x,y,w,h,alpha=1){
  const row=a.rows[clip]||a.rows.idle;
- const f=row.loop?((((time%row.duration)+row.duration)%row.duration)*FPS):clamp(time*FPS,0,row.frames-1);
+ const f=row.loop?((((time%row.duration)+row.duration)%row.duration)*FPS):Math.max(0,Math.min(row.frames-1,time*FPS));
  const first=Math.floor(f),mix=f-first,next=row.loop?(first+1)%row.frames:Math.min(row.frames-1,first+1);
- const baseAlpha=c.globalAlpha,baseOp=c.globalCompositeOperation;
  if(mix<=.001||next===first){
-  c.globalAlpha=baseAlpha*alpha;
+  const g=c.globalAlpha;c.globalAlpha=g*alpha;
   c.drawImage(a.canvas,first*a.fw,row.row*a.fh,a.fw,a.fh,x,y,w,h);
+  c.globalAlpha=g;
  }else{
-  c.globalCompositeOperation='lighter';
-  c.globalAlpha=baseAlpha*alpha*(1-mix);
-  c.drawImage(a.canvas,first*a.fw,row.row*a.fh,a.fw,a.fh,x,y,w,h);
-  c.globalAlpha=baseAlpha*alpha*mix;
-  c.drawImage(a.canvas,next*a.fw,row.row*a.fh,a.fw,a.fh,x,y,w,h);
+  const b=sizeBlendBuffer(FRAME_BLEND_BUFFER,w,h),m=b.ctx;
+  m.clearRect(0,0,b.width,b.height);m.globalCompositeOperation='lighter';
+  m.globalAlpha=1-mix;
+  m.drawImage(a.canvas,first*a.fw,row.row*a.fh,a.fw,a.fh,0,0,w,h);
+  m.globalAlpha=mix;
+  m.drawImage(a.canvas,next*a.fw,row.row*a.fh,a.fw,a.fh,0,0,w,h);
+  m.globalAlpha=1;m.globalCompositeOperation='source-over';
+  const g=c.globalAlpha;c.globalAlpha=g*alpha;
+  c.drawImage(FRAME_BLEND_BUFFER,0,0,b.width,b.height,x,y,w,h);
+  c.globalAlpha=g;
  }
- c.globalAlpha=baseAlpha;c.globalCompositeOperation=baseOp;
 }"""
     )
     span(
-        "additive pose transition",
+        "pose transitions composited offscreen without brightening the background",
         "function drawAtlas(c,a,clip,time,x,y,w,h,actor){",
-        "\nfunction drawBaked(",
+        "\\nfunction drawBaked(",
         """function drawAtlas(c,a,clip,time,x,y,w,h,actor){
- if(!a)return false;c.save();
- const blend=actor?smooth(Math.max(0,Math.min(1,(actor.rigBlend||0)/.18))):0,prev=actor?.rigPrevClip;
+ if(!a)return false;
+ const baseAlpha=c.globalAlpha,blend=actor?smooth(Math.max(0,Math.min(1,(actor.rigBlend||0)/.18))):0,prev=actor?.rigPrevClip;
  if(blend>0&&prev&&a.rows[prev]){
-  c.globalCompositeOperation='lighter';
-  drawOne(c,a,prev,actor.rigPrevTime||0,x,y,w,h,blend);
-  drawOne(c,a,clip,time,x,y,w,h,1-blend);
- }else drawOne(c,a,clip,time,x,y,w,h);
- c.restore();return true;
+  const b=sizeBlendBuffer(POSE_BLEND_BUFFER,w,h),m=b.ctx;
+  m.clearRect(0,0,b.width,b.height);m.globalCompositeOperation='lighter';
+  m.globalAlpha=blend;drawOne(m,a,prev,actor.rigPrevTime||0,0,0,w,h,1);
+  m.globalAlpha=1-blend;drawOne(m,a,clip,time,0,0,w,h,1);
+  m.globalAlpha=1;m.globalCompositeOperation='source-over';
+  c.globalAlpha=baseAlpha;c.drawImage(POSE_BLEND_BUFFER,0,0,b.width,b.height,x,y,w,h);
+  c.globalAlpha=baseAlpha;
+ }else drawOne(c,a,clip,time,x,y,w,h,1);
+ return true;
 }"""
     )
     once("longer pose transition", "actor.rigBlend=.12;actor.rigClip=clip;", "actor.rigBlend=.18;actor.rigClip=clip;")
