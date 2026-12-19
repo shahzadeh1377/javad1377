@@ -76,7 +76,7 @@ def upgrade(source: str) -> tuple[str, list[str]]:
     once("longer pose transition", "actor.rigBlend=.12;actor.rigClip=clip;", "actor.rigBlend=.18;actor.rigClip=clip;")
     once(
         "advance previous clip during blend",
-        "function update(actor,clip,time,dt){if(!actor)return;if(!actor.rigClip){actor.rigClip='idle';actor.rigTime=0;actor.rigBlend=0;}if(actor.rigClip!==clip){actor.rigPrevClip=actor.rigClip;actor.rigPrevTime=actor.rigTime||0;actor.rigBlend=.12;actor.rigClip=clip;}else actor.rigBlend=Math.max(0,(actor.rigBlend||0)-dt);actor.rigTime=Math.max(0,time);}",
+        "function update(actor,clip,time,dt){if(!actor)return;if(!actor.rigClip){actor.rigClip='idle';actor.rigTime=0;actor.rigBlend=0;}if(actor.rigClip!==clip){actor.rigPrevClip=actor.rigClip;actor.rigPrevTime=actor.rigTime||0;actor.rigBlend=.18;actor.rigClip=clip;}else actor.rigBlend=Math.max(0,(actor.rigBlend||0)-dt);actor.rigTime=Math.max(0,time);}",
         "function update(actor,clip,time,dt){if(!actor)return;if(!actor.rigClip){actor.rigClip='idle';actor.rigTime=0;actor.rigBlend=0;}if(actor.rigClip!==clip){actor.rigPrevClip=actor.rigClip;actor.rigPrevTime=actor.rigTime||0;actor.rigBlend=.18;actor.rigClip=clip;}else actor.rigBlend=Math.max(0,(actor.rigBlend||0)-dt);if((actor.rigBlend||0)>0&&actor.rigPrevClip){const prev=CLIPS[actor.rigPrevClip],duration=(prev?.frames||18)/FPS;actor.rigPrevTime=prev?.loop?((actor.rigPrevTime+dt)%duration):Math.min(duration,(actor.rigPrevTime||0)+dt);}actor.rigTime=Math.max(0,time);}"
     )
 
