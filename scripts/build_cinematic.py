@@ -295,13 +295,13 @@ function sim(dt){"""
     once(
         "enemy multi-angle perspective and volumetric silhouette",
         """c.rotate(rot-recoil*.035);c.scale(scale*sx*(1-recoil*.035),scale*sy);""",
-        """const gaitYaw=moving?Math.sin(walkPhase*.52+(e?.id||0)*.23)*.115:Math.sin(idlePhase*.62+(e?.id||0)*.31)*.065;
- const impactYaw=hit>0?clamp((e?.impactAngle||0)*.22,-.18,.18)*hit:0;
- const airborneYaw=airborne?clamp((e?.flightBank||0)*.34,-.24,.24):0;
- const turnYaw=clamp((e?.visualYaw||0)+gaitYaw+impactYaw+airborneYaw+anticipation*.12-followThrough*.10,-.58,.58);
- const perspective=1-.15*Math.abs(Math.sin(turnYaw));
+        """const gaitYaw=moving?Math.sin(walkPhase*.52+(e?.id||0)*.23)*.255:Math.sin(idlePhase*.62+(e?.id||0)*.31)*.15;
+ const impactYaw=hit>0?clamp((e?.impactAngle||0)*.34,-.30,.30)*hit:0;
+ const airborneYaw=airborne?clamp((e?.flightBank||0)*.58,-.38,.38):0;
+ const turnYaw=clamp((e?.visualYaw||0)+gaitYaw+impactYaw+airborneYaw+anticipation*.24-followThrough*.18,-.82,.82);
+ const perspective=1-.23*Math.abs(Math.sin(turnYaw));
  c.rotate(rot-recoil*.035);
- c.transform(1,0,Math.sin(turnYaw)*.22,1,0,0);
+ c.transform(1,0,Math.sin(turnYaw)*.36,1,0,0);
  c.scale(scale*sx*perspective*(1-recoil*.035),scale*sy);"""
     )
     once(
@@ -311,14 +311,14 @@ function sim(dt){"""
  c.restore();""",
         """const clipTime=e?.rigTime??(clip==='walk'?((walkPhase/(Math.PI*2))%1):idlePhase);
  // A displaced dark copy creates a readable side plane, like a small volumetric turntable render.
- c.save();c.globalAlpha=.18+.08*Math.abs(Math.sin(turnYaw));c.filter='brightness(.18) saturate(.48)';
- const depthOffset=Math.sign(turnYaw||1)*(-4.2);
- if(!window.GreenDefenseRigs?.drawBaked(c,type,clip,clipTime,-w/2+depthOffset,-h/2+3,w,h,e))c.drawImage(image,-w/2+depthOffset,-h/2+3,w,h);
+ c.save();c.globalAlpha=.26+.10*Math.abs(Math.sin(turnYaw));c.filter='brightness(.16) saturate(.42)';
+ const depthOffset=Math.sign(turnYaw||1)*(-6.5);
+ if(!window.GreenDefenseRigs?.drawBaked(c,type,clip,clipTime,-w/2+depthOffset,-h/2+4,w,h,e))c.drawImage(image,-w/2+depthOffset,-h/2+4,w,h);
  c.restore();
  if(!window.GreenDefenseRigs?.drawBaked(c,type,clip,clipTime,-w/2,-h/2,w,h,e))c.drawImage(image,-w/2,-h/2,w,h);
  c.restore();
  // Animated rim light makes the turn direction and body volume legible on every enemy.
- c.save();c.globalAlpha=.14+.12*Math.abs(Math.sin(turnYaw+idlePhase*.25));
+ c.save();c.globalAlpha=.22+.16*Math.abs(Math.sin(turnYaw+idlePhase*.25));
  c.strokeStyle=type==='disruptor'?'#d7b7fb':type==='siege'?'#f3c28d':type==='raider'?'#e4e6a8':'#c6e8d0';
  c.lineWidth=1.6;c.lineCap='round';
  const rimSide=Math.sin(turnYaw)>=0?1:-1;
@@ -447,6 +447,18 @@ function drawHUD(){
 }"""
     )
 
+    once(
+        "shovel tool selection panel",
+        """if(state.selected){const d=DEFENDERS.find(x=>x.id===state.selected);panel(18,170,248,80,.9);text(d.title+' — '+d.role,142,193,14,'#405a45','800','center');text(d.desc,142,222,10,'#697760','600','center');}""",
+        """if(state.selected==='__shovel__'){
+  panel(18,170,248,80,.9);
+  text('بیل برداشت — انتخاب گیاه',142,193,14,'#80543d','900','center');
+  text('روی گیاه بزنید؛ نصف هزینه به شبنم برمی‌گردد.',142,222,10,'#8a6c54','700','center');
+ }else if(state.selected){
+  const d=DEFENDERS.find(x=>x.id===state.selected);
+  if(d){panel(18,170,248,80,.9);text(d.title+' — '+d.role,142,193,14,'#405a45','800','center');text(d.desc,142,222,10,'#697760','600','center');}
+ }"""
+    )
     # Pause overlay must route pointer clicks through its actual button hitboxes.
     once(
         "pause pointer routing",
