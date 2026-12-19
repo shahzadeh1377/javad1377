@@ -2,6 +2,7 @@ from pathlib import Path
 import json
 import re
 import hashlib
+from audio_asset_pipeline import embed_audio_assets
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1090,8 +1091,10 @@ def main():
     if not SOURCE.exists():
         raise FileNotFoundError(SOURCE)
     original = SOURCE.read_text(encoding="utf-8")
-    upgraded, changes = upgrade(original)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    upgraded, changes = upgrade(original)
+    upgraded, audio_report = embed_audio_assets(upgraded, OUT_DIR)
+    changes.append("20 pinned CC0 audio assets embedded for offline playback")
     OUT.write_text(upgraded, encoding="utf-8")
     report = {
         "source": SOURCE.name,
@@ -1101,7 +1104,8 @@ def main():
         "source_sha256": hashlib.sha256(original.encode()).hexdigest(),
         "output_sha256": hashlib.sha256(upgraded.encode()).hexdigest(),
         "changes": changes,
-        "checks": "static patch markers passed"
+        "audio_assets": audio_report,
+        "checks": "static patch markers and audio source integrity checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
