@@ -233,7 +233,8 @@ function sim(dt){"""
  const sizes={walker:[78,78],raider:[86,70],armored:[96,82],disruptor:[76,88],siege:[136,90]};""",
         """const strike=e&&e.attackAnim>0?Math.sin(clamp(attackProgress,0,1)*Math.PI):0;
  const anticipation=e&&e.attackAnim>0?Math.pow(1-clamp(attackProgress/.52,0,1),2):0;
- const followThrough=e&&e.attackAnim>0?smooth(clamp((attackProgress-.58)/.42,0,1)):0;
+ const followT=e&&e.attackAnim>0?clamp((attackProgress-.58)/.42,0,1):0;
+ const followThrough=followT*followT*(3-2*followT);
  const sizes={walker:[78,78],raider:[86,70],armored:[96,82],disruptor:[76,88],siege:[136,90]};"""
     )
     once(
@@ -268,7 +269,7 @@ function sim(dt){"""
         "guardian impact squash",
         """const sx=scale*breathing*(1+anticipation*.018+strike*.018+impact*.012);
  const sy=scale*(breathing-anticipation*.032+strike*.035-impact*.035);""",
-        """const hitEnvelope=hit>0?smooth(clamp(hit/.24,0,1)):0;
+        """const hitEnvelope=hit>0?ease(clamp(hit/.24,0,1)):0;
  const sx=scale*breathing*(1+anticipation*.018+strike*.018+impact*.012+hitEnvelope*.028);
  const sy=scale*(breathing-anticipation*.032+strike*.035-impact*.035-hitEnvelope*.052);"""
     )
