@@ -184,13 +184,13 @@ function resolveEnemyStrike(e){
    }
   }
   if(target.hp<=0)destroyDef(target);
-  retaliateFromBarkshield(e,target,spec);sfx('blast');
+  retaliateFromBarkshield(e,target,spec);sfx('blast',target.x,1.15);
  }else{
   const actualDamage=damageDefender(target,spec.damage,'contact');
   addImpact(target.x,target.y,'claw',.8);
   addParticles(target.x,target.y,'#cfb69b',7,.7);
   addFloat(target.x,target.y-25,'−'+Math.round(actualDamage),'#f1d8bd');
-  sfx('hit');retaliateFromBarkshield(e,target,spec);
+  sfx('hit',target.x,1.08);retaliateFromBarkshield(e,target,spec);
   if(target.hp<=0)destroyDef(target);
  }
 }
@@ -742,11 +742,6 @@ const ALIASES="""
         "siege charge warning gets a rising threat cue",
         "e.windup=spec.windupTime;e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);",
         "e.windup=spec.windupTime;e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);sfx('siegeCharge',e.x,1.2);"
-    )
-    once(
-        "enemy impact audio is spatialized",
-        "sfx('hit');retaliateFromBarkshield(e,target,spec);",
-        "retaliateFromBarkshield(e,target,spec);sfx('hit',target.x,1.08);"
     )
     once(
         "boss slam adds restrained camera impact",
