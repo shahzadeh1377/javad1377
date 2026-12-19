@@ -157,13 +157,17 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
     )
     patch(
         "only resolve Rootmaw slam against its locked target",
-        "if(e.windup<=0){\\n      const primaryDamage=damageDefender(blocker,spec.damage,'siege');",
-        "if(e.windup<=0&&blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){\\n      const primaryDamage=damageDefender(blocker,spec.damage,'siege');"
+        """if(e.windup<=0){
+      const primaryDamage=damageDefender(blocker,spec.damage,'siege');""",
+        """if(e.windup<=0&&blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){
+      const primaryDamage=damageDefender(blocker,spec.damage,'siege');"""
     )
     patch(
         "render actual Rootmaw blast footprint at impact",
         "addImpact(blocker.x,blocker.y,'slam',1.4);",
-        "addImpact(blocker.x,blocker.y,'slam',1.4);\\n      const impactTargets=state.defenders.filter(ally=>ally!==blocker&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-blocker.x,ally.y-blocker.y)<=spec.splashRadius).map(ally=>ally.id);\\n      state.impacts.push({x:blocker.x,y:blocker.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:blocker.id,targets:impactTargets});"
+        """addImpact(blocker.x,blocker.y,'slam',1.4);
+      const impactTargets=state.defenders.filter(ally=>ally!==blocker&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-blocker.x,ally.y-blocker.y)<=spec.splashRadius).map(ally=>ally.id);
+      state.impacts.push({x:blocker.x,y:blocker.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:blocker.id,targets:impactTargets});"""
     )
     patch(
         "clear Rootmaw target lock after committed slam",
