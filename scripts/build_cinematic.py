@@ -3,6 +3,7 @@ import json
 import re
 import hashlib
 from audio_asset_pipeline import embed_audio_assets
+from phase3_gameplay import enhance_gameplay
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1272,6 +1273,8 @@ def main():
     original = SOURCE.read_text(encoding="utf-8")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     upgraded, changes = upgrade(original)
+    upgraded, gameplay_report = enhance_gameplay(upgraded)
+    changes.extend(gameplay_report['changes'])
     upgraded, audio_report = embed_audio_assets(upgraded, OUT_DIR)
     changes.append("20 pinned CC0 audio assets embedded for offline playback")
     OUT.write_text(upgraded, encoding="utf-8")
@@ -1284,7 +1287,8 @@ def main():
         "output_sha256": hashlib.sha256(upgraded.encode()).hexdigest(),
         "changes": changes,
         "audio_assets": audio_report,
-        "checks": "static patch markers and audio source integrity checks passed"
+        "gameplay_phase_3": gameplay_report,
+        "checks": "cinematic, tactical forecast, performance records, and audio source checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
