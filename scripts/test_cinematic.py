@@ -1441,7 +1441,7 @@ def main():
               Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
               q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
               try{
-                q.resetStage(2);q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
+                q.resetStage(2);s.qaLeakEvents=[];q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
                 const purchases=[],leaks=[],defenderDeaths=[],seenDead=new Set(),expiredIds=new Set();
                 const place=(item,kind)=>{
                   const count=s.defenders.length,before=s.dew;
@@ -1511,7 +1511,7 @@ def main():
                   elapsed:Math.round(s.elapsed*100)/100,steps,wave:s.wave+1,waveTime:Math.round(s.waveTime*100)/100,
                   lives:s.lives,leaks:3-s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
                   defendersRemaining:s.defenders.filter(d=>!d.dead).length,destroyedDefenders:s.destroyedDefenders||0,
-                  defenderDeaths,leaksTimeline:leaks,maxEnemies,dewRemaining:s.dew,
+                  defenderDeaths,leaksTimeline:leaks,exactLeakEvents:(s.qaLeakEvents||[]),maxEnemies,dewRemaining:s.dew,
                   dropsCollected:collected,dewCollected:collectedValue,expiredDrops:expiredIds.size,
                   collectionInterval,purchases,producerCount:purchases.filter(p=>p.id==="dewbell").length,
                   unbuiltOrders:remaining
@@ -1520,6 +1520,7 @@ def main():
             }""")
             assert one_producer_matrix["producerCount"]==1 and one_producer_matrix["elapsed"]>0 and one_producer_matrix["steps"]>0, f"Alternate single-producer strategy did not run as authored: {one_producer_matrix}"
             assert one_producer_matrix["expiredDrops"]==0 and one_producer_matrix["dropsCollected"]>0, f"15-second alternate-strategy collection window unexpectedly lost Dewlight: {one_producer_matrix}"
+            assert len(one_producer_matrix["exactLeakEvents"])==one_producer_matrix["leaks"] and all(e["type"] and 0<=e["lane"]<5 and e["wave"]>=1 for e in one_producer_matrix["exactLeakEvents"]), f"Exact enemy leak instrumentation did not match every lost core life: {one_producer_matrix}"
             results["phase-16-one-producer-alternate-opening-diagnostics"] = one_producer_matrix
 
             if errors:
