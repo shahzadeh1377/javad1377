@@ -250,7 +250,7 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
         "checks": "exact-anchor patches and enemy behavior markers verified",
         "movement": "acceleration and deceleration; gait advances by actual traveled distance",
         "formation": "same-lane entrance spacing; walker pack momentum capped at 18 percent",
-        "armored_special": "0.72 s telegraph, 0.86 s burst, interruptible by a hit",
+        "armored_special": "0.72 s telegraph, 1.8 s burst, interruptible by a hit",
         "enemy_effects": "distinct walker, raider, armored, disruptor, and siege death effects",
         "wave_pressure": "expanded authored schedules across all nine waves after tutorial"
     }
