@@ -149,7 +149,7 @@ function resolveEnemyStrike(e){
  const kind=e.attackKind;
  if(!kind||e.attackHitFired)return;
  const spec=ENEMIES[e.type];
- const target=state.defenders.find(d=>!d.dead&&d.dying<=0&&d.id===e.attackTargetId);
+ const target=state.defenders.find(d=>!d.dead&&!(d.dying>0)&&d.id===e.attackTargetId);
  e.attackHitFired=true;e.attackKind=null;
  if(!target)return;
  if(kind==='siege'){
