@@ -1087,11 +1087,6 @@ function startMusic(){
 }
 """
     )
-    once(
-        "qa exports natural motion and audio diagnostics",
-        "updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,",
-        "updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,triggerCameraShake,"
-    )
     # QA-only access is compiled into this test build and disabled in ordinary launches.
     script_end = h.rfind("</script>")
     close = h.rfind("})();", 0, script_end)
@@ -1101,7 +1096,7 @@ function startMusic(){
 if(new URLSearchParams(location.search).get('qa')==='1'){
  window.__GREEN_DEFENSE_QA__=Object.freeze({
   state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,ENEMIES,DEFENDERS,
-  updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,
+  updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,triggerCameraShake,
   step(dt){const wasPaused=state.paused;state.paused=false;sim(dt);state.paused=wasPaused;}
  });
 }
