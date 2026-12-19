@@ -170,7 +170,7 @@ function drawGame(){
     patch(
         "expose deterministic tactical and record APIs to browser QA",
         "state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,collectDrop,ENEMIES,DEFENDERS,STAGES,",
-        "state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,ENEMIES,DEFENDERS,getThreatForecast,recordStageVictory,"
+        "state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,collectDrop,ENEMIES,DEFENDERS,STAGES,getThreatForecast,recordStageVictory,"
     )
 
     required = [
