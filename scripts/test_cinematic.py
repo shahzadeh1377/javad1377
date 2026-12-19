@@ -126,6 +126,55 @@ def main():
             results["enemy-director-movement-and-effects"] = enemy_behavior
             page.screenshot(path=str(SCREENSHOTS/"enemy-director-phase-4.png"), full_page=True)
 
+            enemy_ai = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              const reset=()=>{q.resetStage(0);q.startStage();s.paused=false;};
+              reset();
+              for(let i=0;i<5;i++)q.spawnEnemy("walker",1);
+              const formation=s.enemies.map(e=>e.x);
+              const formationGaps=formation.slice(1).map((x,i)=>x-formation[i]);
+
+              reset();
+              const pack=[];
+              for(let i=0;i<5;i++){q.spawnEnemy("walker",3);pack.push(s.enemies[s.enemies.length-1]);}
+              pack.forEach((e,i)=>e.x=900+i*9);
+              q.step(.12);
+              const packCap=Math.max(...pack.map(e=>e.packBoost||1));
+
+              const chargeDamage=charged=>{
+                reset();
+                q.placeDef("barkshield",2,1);
+                const plant=s.defenders[0];
+                q.spawnEnemy("armored",2);
+                const enemy=s.enemies[s.enemies.length-1];
+                enemy.attackKind="contact";enemy.attackHitFired=false;
+                enemy.attackTargetId=plant.id;enemy.chargeBurst=charged?1:0;
+                const before=plant.hp;
+                q.resolveEnemyStrike(enemy);
+                return before-plant.hp;
+              };
+              const normalDamage=chargeDamage(false),chargedDamage=chargeDamage(true);
+
+              reset();
+              q.placeDef("barkshield",2,2);
+              q.placeDef("mosskeeper",2,0);
+              const shield=s.defenders.find(d=>d.type==="barkshield");
+              const moss=s.defenders.find(d=>d.type==="mosskeeper");
+              q.spawnEnemy("disruptor",2);
+              const hush=s.enemies[s.enemies.length-1];
+              hush.x=shield.x+100;hush.y=shield.y;hush.special=0;hush.telegraph=0;hush.stagger=0;
+              q.step(1/60);
+              const castStarted=hush.telegraph>1.7;
+              for(let i=0;i<112;i++)q.step(1/60);
+              const targetPriority={castStarted,shieldDisabled:shield.disabled,mossDisabled:moss.disabled,remainingTelegraph:hush.telegraph};
+              return {formation,formationGaps,packCap,normalDamage,chargedDamage,chargeDamageRatio:chargedDamage/normalDamage,targetPriority};
+            }""")
+            assert enemy_ai["formationGaps"] == [24,24,24,24], f"Same-lane enemies did not retain clear formation spacing: {enemy_ai}"
+            assert enemy_ai["packCap"] >= 1.179, f"Walker formation speed bonus did not reach its intended 18% cap: {enemy_ai}"
+            assert enemy_ai["normalDamage"] > 0 and enemy_ai["chargeDamageRatio"] >= 1.17, f"Armored charge multiplier was not applied at the contact strike frame: {enemy_ai}"
+            assert enemy_ai["targetPriority"]["castStarted"] and enemy_ai["targetPriority"]["mossDisabled"] > 0 and enemy_ai["targetPriority"]["shieldDisabled"] == 0, f"Hushcap did not prioritize the high-value ranged defender over the nearer shield: {enemy_ai}"
+            results["enemy-formation-pack-cap-charge-damage-and-ai"] = enemy_ai
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
