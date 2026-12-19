@@ -69,7 +69,7 @@ def main():
                 const armoredId=q.spawnEnemy("armored",2);
                 const armored=findEnemy(armoredId);
                 const shield=q.state.defenders[0];
-                armored.x=shield.x+205;
+                armored.x=shield.x+95;
                 armored.chargeCooldown=0;
                 q.step(1/60);
                 const chargeTelegraph=armored.chargeWindup;
