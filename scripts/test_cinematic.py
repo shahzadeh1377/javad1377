@@ -86,7 +86,7 @@ def main():
                 q.state.waveTime = 8;
                 q.state.waveSpawn = 0;
                 q.state.enemies = [];
-                q.renderForTest();
+                // The normal render loop remains active while deterministic simulation is held.
                 return {first,imminent,intermission,clearing,bestRecord,
                     stored:JSON.parse(localStorage.getItem("greenDefenseStageRecordsV1")||"{}")["0"]};
             }""")
