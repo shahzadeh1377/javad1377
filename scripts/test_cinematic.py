@@ -25,7 +25,19 @@ def main():
             page.on("console", lambda m: errors.append("console: "+m.text) if m.type=="error" else None)
             page.on("requestfailed", lambda req: failed_requests.append(req.url+" :: "+str(req.failure)))
             page.goto("http://127.0.0.1:8765/GREEN_DEFENSE_CINEMATIC_TEST.html?qa=1", wait_until="load", timeout=120000)
-            page.wait_for_function("window.GreenDefenseRigs && window.__GREEN_DEFENSE_QA__", timeout=30000)
+            try:
+                page.wait_for_function("window.GreenDefenseRigs && window.__GREEN_DEFENSE_QA__", timeout=30000)
+            except Exception as exc:
+                boot = page.evaluate("""() => {
+                  let storageReadable=true;try{localStorage.getItem("greenDefenseBossRelicV1");}catch(e){storageReadable=false;}
+                  return {
+                    title:document.title,readyState:document.readyState,
+                    rigGlobal:typeof window.GreenDefenseRigs,qaGlobal:typeof window.__GREEN_DEFENSE_QA__,
+                    bodyText:(document.body?.innerText||"").slice(0,360),storageReadable,
+                    scripts:Array.from(document.scripts).map(s=>({src:s.src||null,inlineBytes:s.textContent?.length||0,type:s.type||"classic"}))
+                  };
+                }""")
+                raise RuntimeError("Browser boot timeout; captured page errors="+json.dumps(errors,ensure_ascii=False)+"; failed requests="+json.dumps(failed_requests,ensure_ascii=False)+"; page="+json.dumps(boot,ensure_ascii=False)) from exc
             page.wait_for_function("() => Object.values(window.GreenDefenseRigs.info().rigs).every(r => r.atlasBaked && r.atlasSize)", timeout=60000)
             page.wait_for_timeout(1800)
 
