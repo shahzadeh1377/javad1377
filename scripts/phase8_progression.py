@@ -18,7 +18,10 @@ def enhance_boss_progression(html: str) -> tuple[str, dict]:
 
     patch(
         "load the validated Rootglass Sigil profile",
-        "try {\n const storedRecords=JSON.parse(localStorage.getItem('greenDefenseStageRecordsV1')||'{}');",
+        """try {
+ const storedRecords=JSON.parse(localStorage.getItem('greenDefenseStageRecordsV1')||'{}');
+ if(storedRecords&&typeof storedRecords==='object'&&!Array.isArray(storedRecords))state.stageRecords=storedRecords;
+} catch(e) { state.stageRecords={}; }""",
         """state.bossRelicUnlocked=false;state.bossRelicNewThisRun=false;state.bossDefeatedThisRun=false;state.bossRelicPersisted=false;
 try {
  const storedRecords=JSON.parse(localStorage.getItem('greenDefenseStageRecordsV1')||'{}');
