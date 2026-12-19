@@ -23,6 +23,7 @@ def enhance_boss_progression(html: str) -> tuple[str, dict]:
 try {
  const storedRecords=JSON.parse(localStorage.getItem('greenDefenseStageRecordsV1')||'{}');
  if(storedRecords&&typeof storedRecords==='object'&&!Array.isArray(storedRecords))state.stageRecords=storedRecords;
+} catch(e) { state.stageRecords={}; }
 try {
  const storedSigil=JSON.parse(localStorage.getItem('greenDefenseBossRelicV1')||'null');
  if(storedSigil&&storedSigil.version===1&&storedSigil.unlocked===true&&storedSigil.boss==='ancient-rootmaw'){
