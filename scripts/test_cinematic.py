@@ -47,6 +47,25 @@ def main():
             page.screenshot(path=str(SCREENSHOTS/"desktop-title.png"), full_page=True)
             results["boot"] = boot
 
+            # Draw every baked clip to a transparent target and verify non-empty pixels.
+            clip_render = page.evaluate("""() => {
+              const rigs=window.GreenDefenseRigs.info().rigs, canvas=document.createElement('canvas');
+              canvas.width=160;canvas.height=160;const ctx=canvas.getContext('2d'),rows=[];
+              for(const [name,rig] of Object.entries(rigs)){
+                for(const clip of rig.clips){
+                  ctx.clearRect(0,0,160,160);
+                  const ok=window.GreenDefenseRigs.drawBaked(ctx,name,clip,.12,8,8,144,144,null);
+                  const data=ctx.getImageData(0,0,160,160).data;let filled=0;
+                  for(let i=3;i<data.length;i+=4)if(data[i]>8)filled++;
+                  rows.push({name,clip,ok,filled});
+                }
+              }
+              return rows;
+            }""")
+            assert len(clip_render) >= 50, f"Expected all authored clips, got {len(clip_render)}"
+            assert all(x["ok"] and x["filled"] > 100 for x in clip_render), f"At least one clip rendered blank: {[x for x in clip_render if not x['ok'] or x['filled']<=100]}"
+            results["all-character-clips-render"] = {"count":len(clip_render),"blank":[]}
+
             # Deterministic gameplay test: start, place, spawn, then verify attack timing.
             gameplay = page.evaluate("""() => {
               const q=window.__GREEN_DEFENSE_QA__, s=q.state;
@@ -66,6 +85,41 @@ def main():
             assert gameplay["defenderHpAfter"] < gameplay["defenderHpBefore"], f"Enemy strike did not damage defender on strike frame: {gameplay}"
             results["combat-strike-frame"] = gameplay
             page.screenshot(path=str(SCREENSHOTS/"combat-strike.png"), full_page=True)
+
+            # A projectile hit before contact must cancel an uncommitted enemy strike.
+            interrupt = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              q.resetStage(0);q.startStage();s.paused=false;q.placeDef('barkshield',2,1);
+              const plant=s.defenders[0],before=plant.hp;
+              q.spawnEnemy('walker',2);const enemy=s.enemies[s.enemies.length-1];
+              enemy.x=plant.x+8;enemy.y=plant.y;enemy.attack=0;
+              q.step(1/60);
+              const attackStarted=enemy.attackKind==='contact'&&!enemy.attackHitFired;
+              q.damageEnemy(enemy,8,'thorn',0,{vx:-150,vy:0});
+              const cancelled=enemy.attackKind===null&&enemy.attackAnim===0;
+              q.step(1/60);
+              return {attackStarted,cancelled,plantHpBefore:before,plantHpAfter:plant.hp,enemyHit:enemy.hit};
+            }""")
+            assert interrupt["attackStarted"] and interrupt["cancelled"], f"Hit did not cancel pre-strike attack: {interrupt}"
+            assert interrupt["plantHpAfter"] == interrupt["plantHpBefore"], f"Cancelled strike still damaged plant: {interrupt}"
+            results["strike-interruption"] = interrupt
+
+            # Heavy Rootmaw must hit its primary blocker and nearby allies once at its slam frame.
+            siege = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              q.resetStage(0);q.startStage();s.paused=false;
+              q.placeDef('barkshield',2,1);q.placeDef('dewbell',3,1);
+              const primary=s.defenders.find(d=>d.type==='barkshield');
+              const ally=s.defenders.find(d=>d.type==='dewbell');
+              const primaryBefore=primary.hp,allyBefore=ally.hp;
+              q.spawnEnemy('siege',2);const boss=s.enemies[s.enemies.length-1];
+              boss.x=primary.x+8;boss.y=primary.y;boss.attack=0;boss.windup=0;
+              for(let i=0;i<180;i++)q.step(1/60);
+              return {primaryBefore,primaryAfter:primary.hp,allyBefore,allyAfter:ally.hp,bossAttackKind:boss.attackKind,bossAttack:boss.attack};
+            }""")
+            assert siege["primaryAfter"] < siege["primaryBefore"], f"Rootmaw did not damage primary target: {siege}"
+            assert siege["allyAfter"] < siege["allyBefore"], f"Rootmaw splash did not damage adjacent ally: {siege}"
+            results["siege-slam-and-splash"] = siege
 
             # Death clips must keep actors in the scene during their .75s clip and then clean up.
             deaths = page.evaluate("""() => {
