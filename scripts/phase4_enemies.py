@@ -87,8 +87,8 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
     )
     patch(
         "replace generic death particles with class-specific burst",
-        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;state.totalKills++;addParticles(e.x,e.y,'#bdc4a9',15,1.1);addParticles(e.x-8,e.y-9,kind==='ember'?'#ffbd78':'#95b889',8,.9);sfx('pop');}",
-        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;e.chargeBurst=0;state.totalKills++;enemyDeathBurst(e,kind);sfx(e.type==='siege'?'blast':'pop');}"
+        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;state.totalKills++;addParticles(e.x,e.y,'#bdc4a9',15,1.1);addParticles(e.x-8,e.y-9,kind==='ember'?'#ffbd78':'#95b889',8,.9);sfx('enemyDeath');}",
+        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;e.chargeBurst=0;state.totalKills++;enemyDeathBurst(e,kind);sfx(e.type==='siege'?'blast':'enemyDeath');}"
     )
     patch(
         "make Hushcap prioritize tactical defenders",
