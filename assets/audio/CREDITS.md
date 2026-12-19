@@ -20,6 +20,17 @@ The samples below are embedded in the standalone HTML build. All listed source a
 - **RPG Sound Pack** by artisticdude: creature vocalisations (gutteral beast, giant, ogre, shade), magic cast, weapon swing and inventory/pickup textures.
   https://opengameart.org/content/rpg-sound-pack
 
+## OpenGameArt — CC0 1.0 (music)
+
+- **Spooky Dungeon** by Memoraphile / You're Perfect Studio — ambient gameplay loop.
+  https://opengameart.org/content/spooky-dungeon
+- **Epic Boss Battle** by Juhani Junkala — boss battle loop.
+  https://opengameart.org/content/boss-battle-music
+
+These recordings are sourced from the CC0-verified audio credits of
+[jarlah/dungeon-haskell](https://github.com/jarlah/dungeon-haskell/blob/master/assets/CREDITS.md).
+The source project explicitly documents both tracks as CC0.
+
 ## Runtime processing
 
 Original source files are preserved as compact Base64 payloads in `assets/audio/` so the final HTML can remain standalone with no remote audio requests. At runtime, the browser decodes them into AudioBuffers; playback adds small pitch/level variation, per-event cooldowns, stereo position, bus routing and voice limits. The underlying recordings are not represented as original work by this project.
