@@ -765,8 +765,8 @@ const ALIASES="""
     )
     once(
         "camera impulse helper",
-        "function updateRigAnimation(actor,clip,time,dt){if(window.GreenDefenseRigs)window.GreenDefenseRigs.update(actor,clip,time,dt);}\n\nfunction sim(dt){",
-        "function updateRigAnimation(actor,clip,time,dt){if(window.GreenDefenseRigs)window.GreenDefenseRigs.update(actor,clip,time,dt);}\nfunction triggerCameraShake(power,duration=.18){state.cameraShake=Math.max(state.cameraShake||0,duration);state.cameraShakeDuration=Math.max(state.cameraShakeDuration||0,duration);state.cameraShakePower=Math.max(state.cameraShakePower||0,power);}\n\nfunction sim(dt){"
+        "function resolveEnemyStrike(e){",
+        "function triggerCameraShake(power,duration=.18){state.cameraShake=Math.max(state.cameraShake||0,duration);state.cameraShakeDuration=Math.max(state.cameraShakeDuration||0,duration);state.cameraShakePower=Math.max(state.cameraShakePower||0,power);}\nfunction resolveEnemyStrike(e){"
     )
 
     # Rebuild the audio graph around a master limiter, separate music/effect buses, light room send,
