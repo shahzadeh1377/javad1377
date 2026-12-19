@@ -5,7 +5,7 @@ on:
       - animation-cinematic-pass-1
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: write
 jobs:
   build-test:
@@ -25,6 +25,16 @@ jobs:
         run: python scripts/build_cinematic.py
       - name: Run real Chromium gameplay and rendering tests
         run: python scripts/test_cinematic.py
+      - name: Publish tested standalone HTML as a prerelease
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "animation-cinematic-test-${GITHUB_RUN_NUMBER}" \
+            "dist/GREEN_DEFENSE_CINEMATIC_TEST.html" \
+            --title "GREEN DEFENSE Cinematic Animation Test #${GITHUB_RUN_NUMBER}" \
+            --notes "Automated Chromium-tested standalone HTML. Main branch and current public release remain unchanged." \
+            --prerelease --target "${GITHUB_SHA}"
       - name: Upload tested HTML and QA evidence
         if: always()
         uses: actions/upload-artifact@v4
