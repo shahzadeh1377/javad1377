@@ -4,6 +4,7 @@ on:
     branches:
       - animation-cinematic-pass-1
       - animation-audio-phase-2
+      - gameplay-polish-phase-3
   workflow_dispatch:
 permissions:
   contents: write
@@ -36,7 +37,7 @@ jobs:
           gh release create "animation-cinematic-test-${GITHUB_RUN_NUMBER}" \
             "dist/GREEN_DEFENSE_CINEMATIC_TEST.html" \
             --title "GREEN DEFENSE Cinematic Animation Test #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, offline data-URI embedding, and adaptive ambient/battle/boss soundtrack. Main branch and current public release remain unchanged." \
+            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, adaptive ambient/battle/boss music, enemy/lane/ETA tactical forecast, recommended counters, persistent stage-best records, and corrected gameplay guidance. Main branch and current public release remain unchanged." \
             --prerelease --target "${GITHUB_SHA}"
       - name: Upload tested HTML and QA evidence
         if: always()
