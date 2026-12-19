@@ -154,9 +154,9 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
         "e.stopped=!!blocker;\n  if(blocker){e.moveSpeed=(e.moveSpeed||0)*Math.exp(-13*dt);"
     )
     patch(
-        "resolve armored charge impact and contact damage",
-        "const actualDamage=damageDefender(blocker,spec.damage,'contact');e.attackAnim=.38;e.attackAnimMax=.38;",
-        "const charged=e.type==='armored'&&e.chargeBurst>0,actualDamage=damageDefender(blocker,spec.damage*(charged?(spec.chargeDamage||1.18):1),charged?'charge':'contact');if(charged){e.chargeBurst=0;e.chargeCooldown=spec.chargeCooldown||8.2;addImpact(blocker.x,blocker.y,'charge-burst',.72);addParticles(blocker.x,blocker.y,'#c4e3f2',10,.75);}e.attackAnim=.38;e.attackAnimMax=.38;"
+        "resolve armored charge damage at the committed strike frame",
+        "const actualDamage=damageDefender(target,spec.damage,'contact');",
+        "const charged=e.type==='armored'&&(e.chargeBurst||0)>0,actualDamage=damageDefender(target,spec.damage*(charged?(spec.chargeDamage||1.18):1),charged?'charge':'contact');if(charged){e.chargeBurst=0;e.chargeCooldown=spec.chargeCooldown||8.2;addImpact(target.x,target.y,'charge-burst',.72);addParticles(target.x,target.y,'#c4e3f2',10,.75);}"
     )
     patch(
         "drive armored charge wind-up through special animation clip",
