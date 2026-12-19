@@ -1,5 +1,5 @@
 name: Build and test cinematic HTML
-# Enemy director phase 4 verification: rerun on each phase-four code push (compacted entry line fix).
+# Enemy director phase 4 verification: rerun on each phase-four code push (strike-event charge integration).
 on:
   push:
     branches:
