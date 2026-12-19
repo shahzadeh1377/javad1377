@@ -706,7 +706,7 @@ const ALIASES="""
     once(
         "play entry pose before locomotion loop",
         "else if(!e.stopped&&e.type!=='disruptor'&&e.rooted<=0){enemyClip='walk';enemyClipTime=((e.walk/(Math.PI*2))%1);}",
-        "else if((e.entryTime||0)<(e.entryDuration||.75)&&!e.stopped){enemyClip='entry';enemyClip=Math.min(.75,e.entryTime||0);enemyClipTime=enemyClip;enemyClip='entry';}\n  else if(!e.stopped&&e.type!=='disruptor'&&e.rooted<=0){enemyClip='walk';enemyClipTime=((e.walk/(Math.PI*2))%1);}"
+        "else if((e.entryTime||0)<(e.entryDuration||.75)&&!e.stopped){enemyClip='entry';enemyClipTime=Math.min(.75,e.entryTime||0);}\n  else if(!e.stopped&&e.type!=='disruptor'&&e.rooted<=0){enemyClip='walk';enemyClipTime=((e.walk/(Math.PI*2))%1);}"
     )
     once(
         "distinct surface footsteps on gait contacts",
@@ -809,6 +809,7 @@ function audioInit(){
  if(state.audio){ensureAudioGraph();state.audio.resume?.();return;}
  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;state.audio=new AC();ensureAudioGraph();}
  catch(e){state.audio=null;state.audioGraphReady=false;}
+ if(state.audio&&state.musicOn&&!state.musicTimer)startMusic();
 }
 function audioPan(x){
  const a=state.audio,p=a.createStereoPanner?a.createStereoPanner():a.createGain();
