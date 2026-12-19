@@ -1434,6 +1434,94 @@ def main():
             assert single_producer["screen"] in ("victory","defeat","game"), f"Single-producer stress test ended in an invalid state: {single_producer}"
             results["phase-15-single-producer-final-stage-stress"] = single_producer
 
+            # Phase 16: alternate single-producer opener with per-event leak/death diagnostics.
+            one_producer_matrix = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state,originalRandom=Math.random;
+              let seed=0x16b00b5;
+              Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+              q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
+              try{
+                q.resetStage(2);q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
+                const purchases=[],leaks=[],defenderDeaths=[],seenDead=new Set(),expiredIds=new Set();
+                const place=(item,kind)=>{
+                  const count=s.defenders.length,before=s.dew;
+                  q.placeDef(item.id,item.lane,item.col);
+                  if(s.defenders.length>count){
+                    purchases.push({kind,id:item.id,lane:item.lane,col:item.col,at:Math.round(s.elapsed*100)/100,cost:before-s.dew,remainingDew:s.dew});
+                    return true;
+                  }
+                  return false;
+                };
+                const opening=[
+                  {id:"dewbell",lane:2,col:0},
+                  {id:"mosskeeper",lane:0,col:4},
+                  {id:"thornlance",lane:2,col:4},
+                  {id:"thornlance",lane:4,col:4}
+                ];
+                for(const item of opening)if(!place(item,"opening"))throw new Error("Alternate single-producer opening failed: "+JSON.stringify({item,dew:s.dew}));
+                const queue=[
+                  {id:"barkshield",lane:2,col:6},
+                  {id:"thornlance",lane:0,col:4},
+                  {id:"mosskeeper",lane:4,col:5},
+                  {id:"embercup",lane:2,col:5},
+                  {id:"bloomweaver",lane:2,col:7},
+                  {id:"barkshield",lane:0,col:6},
+                  {id:"embercup",lane:4,col:6},
+                  {id:"thornlance",lane:3,col:6},
+                  {id:"mosskeeper",lane:1,col:5}
+                ];
+                let remaining=queue.map(x=>({...x})),collected=0,collectedValue=0,maxEnemies=0,steps=0;
+                let nextCollectionAt=15;
+                const collectionInterval=15,dt=1/30,maxSeconds=720,maxSteps=Math.ceil(maxSeconds/dt);
+                for(;steps<maxSteps&&s.screen==="game";steps++){
+                  const priorDrops=s.drops.slice();
+                  const priorLives=s.lives;
+                  const priorEnemies=s.enemies.filter(e=>!e.dead&&e.dying<=0).map(e=>({id:e.id,type:e.type,lane:e.lane,x:e.x,hp:e.hp}));
+                  q.step(dt);
+                  for(const drop of priorDrops)if(drop.dead&&drop.life<=0)expiredIds.add(drop.id);
+                  for(const d of s.defenders){
+                    if(d.dead&&!seenDead.has(d.id)){
+                      seenDead.add(d.id);
+                      defenderDeaths.push({id:d.id,type:d.type,lane:d.lane,col:d.col,hp:d.hp,at:Math.round(s.elapsed*100)/100});
+                    }
+                  }
+                  if(s.lives<priorLives){
+                    for(let n=0;n<priorLives-s.lives;n++){
+                      const likely=priorEnemies.slice().sort((a,b)=>a.x-b.x).slice(0,3);
+                      leaks.push({at:Math.round(s.elapsed*100)/100,lives:s.lives,likelyFrontEnemies:likely});
+                    }
+                  }
+                  if(s.elapsed+1e-8>=nextCollectionAt){
+                    for(const drop of s.drops.slice()){
+                      if(!drop.dead){q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                    }
+                    while(nextCollectionAt<=s.elapsed+1e-8)nextCollectionAt+=collectionInterval;
+                  }
+                  for(let i=0;i<remaining.length;){
+                    const item=remaining[i],spec=q.DEFENDERS.find(x=>x.id===item.id);
+                    const occupied=s.defenders.some(d=>!d.dead&&d.lane===item.lane&&d.col===item.col);
+                    if(spec&&s.dew>=spec.cost&&!occupied&&place(item,"earned")){remaining.splice(i,1);continue;}
+                    i++;
+                  }
+                  maxEnemies=Math.max(maxEnemies,s.enemies.filter(e=>!e.dead&&e.dying<=0).length);
+                }
+                return {
+                  scenario:"one producer, three damage/support lanes, no balance modifiers",
+                  screen:s.screen,victory:s.screen==="victory",defeat:s.screen==="defeat",timedOut:s.screen==="game",
+                  elapsed:Math.round(s.elapsed*100)/100,steps,wave:s.wave+1,waveTime:Math.round(s.waveTime*100)/100,
+                  lives:s.lives,leaks:3-s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
+                  defendersRemaining:s.defenders.filter(d=>!d.dead).length,destroyedDefenders:s.destroyedDefenders||0,
+                  defenderDeaths,leaksTimeline:leaks,maxEnemies,dewRemaining:s.dew,
+                  dropsCollected:collected,dewCollected:collectedValue,expiredDrops:expiredIds.size,
+                  collectionInterval,purchases,producerCount:purchases.filter(p=>p.id==="dewbell").length,
+                  unbuiltOrders:remaining
+                };
+              }finally{Math.random=originalRandom;}
+            }""")
+            assert one_producer_matrix["producerCount"]==1 and one_producer_matrix["elapsed"]>0 and one_producer_matrix["steps"]>0, f"Alternate single-producer strategy did not run as authored: {one_producer_matrix}"
+            assert one_producer_matrix["expiredDrops"]==0 and one_producer_matrix["dropsCollected"]>0, f"15-second alternate-strategy collection window unexpectedly lost Dewlight: {one_producer_matrix}"
+            results["phase-16-one-producer-alternate-opening-diagnostics"] = one_producer_matrix
+
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
             if failed_requests:
