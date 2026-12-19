@@ -1055,6 +1055,185 @@ function startMusic(){
         "const p=pointer(e);audioInit(); if(state.audio?.state==='suspended')state.audio.resume();",
         "const p=pointer(e);try{audioInit();if(state.audio?.state==='suspended'){const unlock=state.audio.resume?.();unlock?.catch?.(err=>console.warn('Audio unlock failed',err));}}catch(err){console.warn('Audio unlock failed',err);}"
     )
+    # Replace oscillator bleeps with recorded CC0 foley and a cross-faded three-state soundtrack.
+    once(
+        "sample-backed event audio and adaptive three-track soundtrack",
+        "function resetStage(index){",
+        """function audioInit(){
+ if(!state.audio){
+  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;state.audio=new AC();}
+  catch(err){state.audioError=String(err);return false;}
+ }
+ try{
+  ensureAudioGraph();
+  const resumed=state.audio.resume?.();resumed?.catch?.(err=>{state.audioError=String(err);});
+ }catch(err){state.audioError=String(err);return false;}
+ loadAudioSamples();
+ if(state.musicOn&&!state.muted&&!state.musicSchedulerActive)startMusic();
+ return true;
+}
+function loadAudioSamples(){
+ if(!state.audio)return Promise.resolve(false);
+ if(state.audioSamplesReady)return Promise.resolve(true);
+ if(state.audioSamplesPromise)return state.audioSamplesPromise;
+ state.audioBuffers=state.audioBuffers||Object.create(null);
+ const context=state.audio,entries=Object.entries(GREEN_DEFENSE_AUDIO_DATA||{});
+ if(!entries.length){state.audioSampleError='embedded audio manifest is empty';return Promise.resolve(false);}
+ state.audioSamplesPromise=Promise.all(entries.map(async([key,dataUri])=>{
+  const comma=dataUri.indexOf(',');
+  if(comma<0)throw new Error('Invalid embedded audio data URI: '+key);
+  const binary=atob(dataUri.slice(comma+1)),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const buffer=await context.decodeAudioData(bytes.buffer.slice(0));
+  if(!buffer||!buffer.length||!Number.isFinite(buffer.duration)||buffer.duration<=0)throw new Error('Decoded audio is empty: '+key);
+  state.audioBuffers[key]=buffer;
+  return key;
+ })).then(keys=>{
+  state.audioSamplesReady=true;state.audioSampleError=null;
+  const pending=(state.pendingSfx||[]).splice(0);
+  for(const item of pending){
+   if((state.visualTime||0)-(item.at||0)<1.25)sfx(item.kind,item.x,item.intensity,true);
+  }
+  if(state.musicOn&&!state.muted)startMusic();
+  return true;
+ }).catch(err=>{
+  state.audioSampleError=String(err);state.audioSamplesReady=false;state.audioSamplesPromise=null;
+  console.error('Audio sample decode failed',err);return false;
+ });
+ return state.audioSamplesPromise;
+}
+function playAudioSample(key,x=640,volume=.25,pitch=1,delay=0,send=.10){
+ const buffer=state.audioBuffers&&state.audioBuffers[key],a=state.audio;
+ if(!a||!buffer||!Number.isFinite(volume)||volume<=0)return false;
+ const now=a.currentTime+delay;
+ if(!Number.isFinite(now))return false;
+ const source=a.createBufferSource(),gain=a.createGain();
+ source.buffer=buffer;
+ source.playbackRate.setValueAtTime(clamp(Number.isFinite(pitch)?pitch:1,.68,1.36),now);
+ gain.gain.setValueAtTime(.0001,now);
+ gain.gain.linearRampToValueAtTime(Math.max(.0002,volume),now+.006);
+ source.connect(gain);routeAudioNode(gain,x,send,'sfx');
+ source.start(now);
+ if(state.audioMetrics)state.audioMetrics.voices++;
+ return true;
+}
+function audioRandomFootstep(){return 'footGrass'+Math.floor(Math.random()*5);}
+function sfx(kind,x=640,intensity=1,fromQueue=false){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ if(!state.audioSamplesReady){
+  if(!fromQueue){state.pendingSfx=state.pendingSfx||[];if(state.pendingSfx.length<18)state.pendingSfx.push({kind,x,intensity,at:state.visualTime||0});}
+  loadAudioSamples();return;
+ }
+ ensureAudioGraph();
+ const a=state.audio,now=a.currentTime,volume=clamp(Number.isFinite(intensity)?intensity:1,.42,1.48);
+ const cooldown={click:.045,menu:.06,plant:.07,collect:.055,dew:.055,thorn:.07,fire:.12,spore:.10,interrupt:.08,hit:.045,pop:.055,warn:.28,heal:.09,win:.35,lose:.35,blast:.09,shovel:.12,enemySpawn:.14,enemyDeath:.09,heavyStep:.16,armoredStep:.10,raiderStep:.10,softStep:.12,siegeCharge:.5};
+ const last=state.audioMetrics?.lastAt?.[kind]??-10;
+ if(now-last<(cooldown[kind]||.05))return;
+ if(state.audioMetrics){state.audioMetrics.events++;state.audioMetrics.byKind[kind]=(state.audioMetrics.byKind[kind]||0)+1;state.audioMetrics.last=kind;state.audioMetrics.lastAt[kind]=now;}
+ const play=(key,gain,rate=1,delay=0,send=.11)=>playAudioSample(key,x,gain*volume,rate,delay,send);
+ switch(kind){
+  case 'click':case 'menu':play('metalClick',.14,.98,0,.03);break;
+  case 'plant':play('plank',.28,.94,0,.12);play('softHeavy',.075,.92,.035,.16);break;
+  case 'collect':case 'dew':play('coins',.30,1.0,0,.12);play('coinsAlt',.18,1.06,.105,.08);break;
+  case 'thorn':play('chop',.23,1.02,0,.10);play('punchMedium',.075,1.13,.02,.08);break;
+  case 'fire':play('explosionCrunch',.30,.90,0,.19);play('lowExplosion',.13,.82,.025,.22);break;
+  case 'spore':play('softHeavy',.18,1.15,0,.16);play('coinsAlt',.06,.82,.055,.06);break;
+  case 'interrupt':play('punchMedium',.27,1.12,0,.16);play('chop',.12,1.20,.025,.08);break;
+  case 'hit':play('punchMedium',.34,.98,0,.18);play('softHeavy',.105,.88,.015,.15);break;
+  case 'pop':play('explosionCrunch',.30,1.08,0,.19);play('softHeavy',.10,.82,.02,.16);break;
+  case 'warn':play('metalClick',.17,.72,0,.06);play('metalHeavy',.07,.75,.10,.08);break;
+  case 'heal':play('coinsAlt',.23,1.14,0,.10);play('coins',.11,1.24,.10,.08);break;
+  case 'win':play('coins',.29,1.04,0,.14);play('coinsAlt',.24,1.16,.13,.10);play('coins',.16,1.28,.27,.10);break;
+  case 'lose':play('lowExplosion',.35,.72,0,.24);play('explosionCrunch',.20,.76,.14,.20);break;
+  case 'blast':play('lowExplosion',.48,.78,0,.27);play('explosionCrunch',.39,.92,.035,.25);play('punchHeavy',.19,.76,.075,.22);break;
+  case 'shovel':play('mining',.36,.96,0,.16);play('plank',.12,.84,.055,.12);break;
+  case 'enemySpawn':play('softHeavy',.14,.78,0,.18);play('metalHeavy',.065,.82,.08,.12);break;
+  case 'enemyDeath':play('explosionCrunch',.29,.94,0,.20);play('punchHeavy',.12,.82,.04,.18);break;
+  case 'heavyStep':play(audioRandomFootstep(),.23,.77,0,.17);play('softHeavy',.20,.74,.018,.22);break;
+  case 'armoredStep':play('metalHeavy',.29,.87,0,.18);play(audioRandomFootstep(),.085,.76,.02,.11);break;
+  case 'raiderStep':play(audioRandomFootstep(),.17,1.18,0,.08);break;
+  case 'softStep':play(audioRandomFootstep(),.20,1.02,0,.10);break;
+  case 'siegeCharge':play('lowExplosion',.27,.64,0,.25);play('metalHeavy',.20,.72,.16,.18);break;
+  default:play('metalClick',.10,1,0,.04);break;
+ }
+}
+function fadeMusicVoice(source,gain,seconds=.9){
+ if(!source||!gain||!state.audio)return;
+ const now=state.audio.currentTime;
+ try{
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(Math.max(.0001,gain.gain.value),now);
+  gain.gain.linearRampToValueAtTime(.0001,now+seconds);
+  source.stop(now+seconds+.08);
+ }catch(e){}
+}
+function ensureAmbientMusic(){
+ if(!state.audio||!state.audioSamplesReady||state.ambientMusicSource||!state.musicOn||state.muted)return;
+ const a=state.audio,buffer=state.audioBuffers.musicAmbient;
+ if(!buffer)return;
+ const source=a.createBufferSource(),gain=a.createGain();
+ source.buffer=buffer;source.loop=true;source.connect(gain);gain.connect(state.musicBus);
+ const now=a.currentTime;gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.18,now+2.2);
+ source.start(now);state.ambientMusicSource=source;state.ambientMusicGain=gain;
+}
+function refreshMusicScene(){
+ if(!state.audio||!state.audioSamplesReady||!state.musicOn||state.muted)return;
+ ensureAmbientMusic();
+ const living=(state.enemies||[]).filter(e=>!e.dead&&e.dying<=0);
+ const boss=living.some(e=>e.type==='siege');
+ const target=state.screen==='game'?(boss?'musicBoss':living.length?'musicBattle':null):null;
+ if(target===(state.musicTrack||null)&&(target===null||state.combatMusicSource))return;
+ if(state.combatMusicSource){fadeMusicVoice(state.combatMusicSource,state.combatMusicGain,1.05);state.combatMusicSource=null;state.combatMusicGain=null;}
+ state.musicTrack=target;
+ if(target&&state.audioBuffers[target]){
+  const a=state.audio,source=a.createBufferSource(),gain=a.createGain();
+  source.buffer=state.audioBuffers[target];source.loop=true;source.connect(gain);gain.connect(state.musicBus);
+  const now=a.currentTime,level=target==='musicBoss'?.50:.38;
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(level,now+1.35);
+  source.start(now);state.combatMusicSource=source;state.combatMusicGain=gain;
+ }
+ state.musicTransitions=(state.musicTransitions||0)+1;
+}
+function startMusic(){
+ if(!state.musicOn||state.muted||!state.audio)return;
+ if(state.musicSchedulerActive){refreshMusicScene();return;}
+ state.musicSchedulerActive=true;
+ loadAudioSamples().then(ready=>{
+  if(!ready||!state.musicOn||state.muted||!state.audio){state.musicSchedulerActive=false;return;}
+  ensureAmbientMusic();refreshMusicScene();
+  const tick=()=>{
+   if(!state.musicSchedulerActive||!state.musicOn||state.muted||!state.audio)return;
+   state.musicStep=(state.musicStep||0)+1;refreshMusicScene();
+   state.musicTimer=setTimeout(tick,650);
+  };
+  tick();
+ });
+}
+function stopMusic(){
+ state.musicSchedulerActive=false;
+ if(state.musicTimer){clearTimeout(state.musicTimer);state.musicTimer=null;}
+ fadeMusicVoice(state.combatMusicSource,state.combatMusicGain,.30);
+ fadeMusicVoice(state.ambientMusicSource,state.ambientMusicGain,.40);
+ state.combatMusicSource=null;state.combatMusicGain=null;
+ state.ambientMusicSource=null;state.ambientMusicGain=null;state.musicTrack=null;
+}
+function audioDiagnostics(){
+ const m=state.audioMetrics||{events:0,voices:0,byKind:{},last:null};
+ const decoded=Object.keys(state.audioBuffers||{});
+ return {
+  context:state.audio?.state||'unavailable',graphReady:!!state.audioGraphReady,
+  buses:{master:!!state.masterBus,sfx:!!state.sfxBus,music:!!state.musicBus},
+  samplesReady:!!state.audioSamplesReady,embeddedSamples:Object.keys(GREEN_DEFENSE_AUDIO_DATA||{}).length,
+  decodedSamples:decoded.length,decodeError:state.audioSampleError||null,
+  events:m.events,voices:m.voices,byKind:m.byKind,last:m.last,
+  musicTrack:state.musicTrack||null,musicStep:state.musicStep||0,
+  musicTransitions:state.musicTransitions||0,
+  ambienceActive:!!state.ambientMusicSource,combatMusicActive:!!state.combatMusicSource,
+  musicVoices:(state.ambientMusicSource?1:0)+(state.combatMusicSource?1:0)
+ };
+}
+function resetStage(index){"""
+    )
     # QA-only access is compiled into this test build and disabled in ordinary launches.
     script_end = h.rfind("</script>")
     close = h.rfind("})();", 0, script_end)
