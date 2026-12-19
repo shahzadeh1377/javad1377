@@ -59,8 +59,8 @@ try {
 
     patch(
         "award only when the final boss enters its death lifecycle",
-        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;state.totalKills++;",
-        "if(e.hp<=0){e.hp=0;if(e.isBoss)awardRootglassSigil(e);e.dying=.75;e.dead=true;state.totalKills++;"
+        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;e.chargeBurst=0;state.totalKills++;enemyDeathBurst(e,kind);sfx(e.type==='siege'?'blast':'enemyDeath');}",
+        "if(e.hp<=0){e.hp=0;if(e.isBoss)awardRootglassSigil(e);e.dying=.75;e.dead=true;e.chargeBurst=0;state.totalKills++;enemyDeathBurst(e,kind);sfx(e.type==='siege'?'blast':'enemyDeath');}"
     )
 
     patch(
