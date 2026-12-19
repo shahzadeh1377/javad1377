@@ -1056,7 +1056,7 @@ function startMusic(){
 if(new URLSearchParams(location.search).get('qa')==='1'){
  window.__GREEN_DEFENSE_QA__=Object.freeze({
   state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,ENEMIES,DEFENDERS,
-  updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,triggerCameraShake,hitRegions:()=>hits.map(h=>({x:h.x,y:h.y,w:h.w,h:h.h,name:h.fn?.name||''})),
+  updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,triggerCameraShake,hitRegions:()=>hits.map(h=>({x:h.x,y:h.y,w:h.w,h:h.h,name:h.fn?.name||''})),clientPointForLogical:(x,y)=>{const r=canvas.getBoundingClientRect();return {x:r.left+view.ox+x*view.scale,y:r.top+view.oy+y*view.scale,scale:view.scale,ox:view.ox,oy:view.oy,rect:{left:r.left,top:r.top,width:r.width,height:r.height}}},
   step(dt){const wasPaused=state.paused;state.paused=false;sim(dt);state.paused=wasPaused;}
  });
 }
