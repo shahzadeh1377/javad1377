@@ -676,6 +676,90 @@ def main():
             assert challenge_corruption["restored"]["contracts"] == garden_challenges["final"]["contracts"], f"Valid challenge profile could not be restored after malformed data: {challenge_corruption}"
             results["garden-oath-corrupt-profile-recovery"] = {"safeDefault":challenge_corruption["resetProfile"],"restored":challenge_corruption["restored"]}
 
+            # Phase 10: numeric/profile boundaries, storage failures, and death-lifecycle idempotency.
+            quality_edges = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state,key="greenDefenseChallengeBookV1";
+              const original=localStorage.getItem(key);
+              const readProfile=profile=>{
+                localStorage.setItem(key,JSON.stringify(profile));
+                q.loadGardenChallengeBook();
+                return q.challengeBookSummary();
+              };
+
+              const normalized=readProfile({version:1,contracts:{
+                "three-hearts":{clears:-4},
+                "dew-reserve":{clears:3.9},
+                "untouched-garden":{clears:500},
+                "rootglass-hunter":{clears:"4.8"},
+                "unknown-contract":{clears:77}
+              }});
+              const wrongVersion=readProfile({version:2,contracts:{
+                "three-hearts":{clears:99}
+              }});
+              const wrongShape=readProfile({version:1,contracts:[]});
+
+              // Verify every medal boundary, not just the first and final rank.
+              q.loadGardenChallengeBook();
+              const tierCases=[];
+              for(const clears of [0,1,2,3,4,5,99]){
+                s.gardenChallenges.contracts["three-hearts"].clears=clears;
+                const current=q.challengeBookSummary().contracts["three-hearts"];
+                tierCases.push({input:clears,clears:current.clears,tier:current.tier});
+              }
+
+              // A duplicate death notification for the same defender must count once.
+              q.resetStage(0);q.startStage();s.paused=false;
+              q.placeDef("barkshield",2,1);
+              const defender=s.defenders.find(d=>d.type==="barkshield");
+              if(!defender)throw new Error("Could not place defender for duplicate-death audit");
+              q.destroyDef(defender);
+              const firstLoss=s.destroyedDefenders;
+              q.destroyDef(defender);
+              const duplicateLoss=s.destroyedDefenders;
+              q.resetStage(0);q.startStage();
+              const resetLoss=s.destroyedDefenders;
+
+              // A blocked read must fall back safely; a quota error must retain in-memory progress.
+              const originalGet=Storage.prototype.getItem,originalSet=Storage.prototype.setItem;
+              let blockedRead,quotaWrite;
+              try{
+                Storage.prototype.getItem=function(){throw new Error("storage read blocked by QA");};
+                const volatileBook=q.loadGardenChallengeBook();
+                blockedRead=q.challengeBookSummary();
+                Storage.prototype.getItem=originalGet;
+                Storage.prototype.setItem=function(){throw new Error("storage quota blocked by QA");};
+                s.gardenChallenges=volatileBook;
+                s.gardenChallengesRecordedForRun=false;
+                s.lives=3;s.dew=270;s.stage=0;s.destroyedDefenders=0;
+                q.recordGardenChallenges();
+                quotaWrite={
+                  persisted:s.gardenChallengesPersisted,
+                  clears:q.challengeBookSummary().contracts["three-hearts"].clears,
+                  runGuard:s.gardenChallengesRecordedForRun
+                };
+              }finally{
+                Storage.prototype.getItem=originalGet;
+                Storage.prototype.setItem=originalSet;
+              }
+              if(original===null)localStorage.removeItem(key);else localStorage.setItem(key,original);
+              q.loadGardenChallengeBook();
+              return {
+                normalized:normalized.contracts,
+                wrongVersion:wrongVersion.contracts,
+                wrongShape:wrongShape.contracts,
+                tierCases,firstLoss,duplicateLoss,resetLoss,
+                blockedRead:{persisted:blockedRead.persisted,clears:blockedRead.contracts["three-hearts"].clears},
+                quotaWrite
+              };
+            }""")
+            assert quality_edges["normalized"]["three-hearts"] == {"clears":0,"tier":0} and quality_edges["normalized"]["dew-reserve"] == {"clears":3,"tier":2} and quality_edges["normalized"]["untouched-garden"] == {"clears":99,"tier":3} and quality_edges["normalized"]["rootglass-hunter"] == {"clears":4,"tier":2}, f"Numeric profile boundaries were not normalized safely: {quality_edges}"
+            assert all(value["clears"] == 0 for value in quality_edges["wrongVersion"].values()) and all(value["clears"] == 0 for value in quality_edges["wrongShape"].values()), f"Unsupported profile versions/shapes did not fall back to empty defaults: {quality_edges}"
+            assert [(x["input"],x["tier"]) for x in quality_edges["tierCases"]] == [(0,0),(1,1),(2,1),(3,2),(4,2),(5,3),(99,3)], f"Garden Oath medal thresholds changed or have off-by-one errors: {quality_edges}"
+            assert quality_edges["firstLoss"] == 1 and quality_edges["duplicateLoss"] == 1 and quality_edges["resetLoss"] == 0, f"Defender loss accounting was not idempotent or did not reset per attempt: {quality_edges}"
+            assert not quality_edges["blockedRead"]["persisted"] and quality_edges["blockedRead"]["clears"] == 0, f"Unavailable profile storage did not degrade safely: {quality_edges}"
+            assert not quality_edges["quotaWrite"]["persisted"] and quality_edges["quotaWrite"]["clears"] == 1 and quality_edges["quotaWrite"]["runGuard"], f"Storage quota failure discarded in-memory progress or broke the run guard: {quality_edges}"
+            results["phase-10-profile-and-lifecycle-edge-cases"] = quality_edges
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
@@ -883,12 +967,13 @@ def main():
               const s=window.__GREEN_DEFENSE_QA__.state;
               const oldId=__OLD_ID__;
               const actor=s.defenders.find(d=>d.id===oldId);
-              return {dew:s.dew,selected:s.selected,retainedForDeath:!!actor&&actor.dead&&actor.dying>0,remaining:s.defenders.some(d=>d.id===oldId&&!d.dead)};
+              return {dew:s.dew,selected:s.selected,retainedForDeath:!!actor&&actor.dead&&actor.dying>0,remaining:s.defenders.some(d=>d.id===oldId&&!d.dead),destroyedDefenders:s.destroyedDefenders||0};
             }""".replace("__OLD_ID__", str(harvest_setup["plant"])))
             expected_refund = int(90 * .5)
             assert harvest["dew"] == harvest_setup["dewBefore"] + expected_refund, f"Harvest refund mismatch: {harvest}"
             assert harvest["selected"] == "__shovel__", f"Shovel should stay selected for consecutive harvesting: {harvest}"
             assert harvest["retainedForDeath"] and not harvest["remaining"], f"Harvest did not play plant death lifecycle: {harvest}"
+            assert harvest["destroyedDefenders"] == 0, f"Voluntary harvesting was incorrectly counted as a combat casualty: {harvest}"
             results["shovel-harvest-ui"] = {**harvest,"toolCardActivated":True,"hitRegion":shovel_hit["matches"][-1],"refund":expected_refund}
 
             # Test every enemy's multi-angle renderer with bank, hit, and attack poses.
@@ -951,20 +1036,62 @@ def main():
             for name, viewport in [
                 ("desktop-1080p", {"width":1920,"height":1080}),
                 ("android-portrait", {"width":412,"height":915}),
-                ("android-landscape", {"width":915,"height":412})
+                ("android-landscape", {"width":915,"height":412}),
+                ("compact-portrait", {"width":360,"height":640}),
+                ("compact-landscape", {"width":740,"height":360})
             ]:
                 page.set_viewport_size(viewport)
                 page.wait_for_timeout(350)
                 dims=page.evaluate("""() => {
                   const c=document.querySelector('canvas'),r=c.getBoundingClientRect();
                   const px=c.getContext('2d').getImageData(Math.max(0,Math.floor(c.width/2)),Math.max(0,Math.floor(c.height/2)),1,1).data;
-                  return {canvas:[c.width,c.height],rect:[r.width,r.height],pixel:Array.from(px),scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};
+                  const alphaSamples=[];for(const [fx,fy] of [[.08,.08],[.5,.08],[.92,.08],[.08,.5],[.5,.5],[.92,.5],[.08,.92],[.5,.92],[.92,.92]]){const p=c.getContext('2d').getImageData(Math.min(c.width-1,Math.floor(c.width*fx)),Math.min(c.height-1,Math.floor(c.height*fy)),1,1).data;alphaSamples.push(p[3]);}
+                  return {canvas:[c.width,c.height],rect:[r.width,r.height],pixel:Array.from(px),alphaSamples,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};
                 }""")
                 assert dims["canvas"] == [viewport["width"],viewport["height"]], f"Canvas did not resize: {name} {dims}"
                 assert dims["rect"] == [viewport["width"],viewport["height"]], f"Canvas CSS size mismatch: {name} {dims}"
                 assert dims["scroll"][0] <= viewport["width"]+1, f"Horizontal overflow: {name} {dims}"
+                assert dims["scroll"][1] <= viewport["height"]+1, f"Vertical overflow: {name} {dims}"
+                assert sum(1 for alpha in dims["alphaSamples"] if alpha > 0) >= 5, f"Canvas appears blank or is not rendering across the viewport: {name} {dims}"
                 page.screenshot(path=str(SCREENSHOTS/f"{name}.png"), full_page=True)
                 results[name]=dims
+
+            # Touch-specific smoke test: use actual touchscreen taps, not synthesized mouse clicks.
+            mobile_page = browser.new_page(viewport={"width":412,"height":915}, device_scale_factor=1, is_mobile=True, has_touch=True)
+            mobile_page.on("pageerror", lambda e: errors.append("mobile: "+str(e)))
+            mobile_page.on("console", lambda m: errors.append("mobile console: "+m.text) if m.type=="error" else None)
+            mobile_page.on("requestfailed", lambda req: failed_requests.append("mobile: "+req.url+" :: "+str(req.failure)))
+            mobile_page.goto("http://127.0.0.1:8765/GREEN_DEFENSE_CINEMATIC_TEST.html?qa=1", wait_until="load", timeout=120000)
+            mobile_page.wait_for_function("window.GreenDefenseRigs && window.__GREEN_DEFENSE_QA__", timeout=30000)
+            mobile_page.wait_for_function("() => Object.values(window.GreenDefenseRigs.info().rigs).every(r => r.atlasBaked && r.atlasSize)", timeout=60000)
+            mobile_page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen='stages'")
+            mobile_page.wait_for_timeout(220)
+            mobile_stage = mobile_page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,hits=q.hitRegions(),point=q.clientPointForLogical(640,589);
+              const invalid=hits.filter(h=>![h.x,h.y,h.w,h.h].every(Number.isFinite)||h.w<=0||h.h<=0||h.x<-.5||h.y<-.5||h.x+h.w>1280.5||h.y+h.h>720.5);
+              const book=hits.filter(h=>h.x<650&&h.x+h.w>630&&h.y>560&&h.y<620);
+              return {screen:q.state.screen,hitCount:hits.length,invalidHitRegions:invalid,bookHits:book,point,estimatedTargetCssHeight:book.length?book[0].h*point.scale:0};
+            }""")
+            assert mobile_stage["bookHits"] and not mobile_stage["invalidHitRegions"], f"Mobile stage-selection hit regions are missing or outside the logical canvas: {mobile_stage}"
+            mobile_page.touchscreen.tap(mobile_stage["point"]["x"], mobile_stage["point"]["y"])
+            mobile_page.wait_for_timeout(220)
+            mobile_challenges = mobile_page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,hits=q.hitRegions(),point=q.clientPointForLogical(640,589);
+              const invalid=hits.filter(h=>![h.x,h.y,h.w,h.h].every(Number.isFinite)||h.w<=0||h.h<=0||h.x<-.5||h.y<-.5||h.x+h.w>1280.5||h.y+h.h>720.5);
+              return {screen:q.state.screen,hitCount:hits.length,invalidHitRegions:invalid,point};
+            }""")
+            assert mobile_challenges["screen"] == "challenges" and not mobile_challenges["invalidHitRegions"], f"Touch tap did not open the Garden Oath screen or its hit areas escaped bounds: {mobile_challenges}"
+            mobile_page.screenshot(path=str(SCREENSHOTS/"mobile-garden-oath-touch.png"), full_page=True)
+            mobile_page.touchscreen.tap(mobile_challenges["point"]["x"], mobile_challenges["point"]["y"])
+            mobile_page.wait_for_timeout(180)
+            mobile_return = mobile_page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen")
+            assert mobile_return == "stages", f"Touch tap did not return from the Garden Oath screen: {mobile_return}"
+            results["phase-10-mobile-touch-and-hit-region-audit"] = {
+                "stage":mobile_stage,
+                "collection":mobile_challenges,
+                "returnedTo":mobile_return
+            }
+            mobile_page.close()
 
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
