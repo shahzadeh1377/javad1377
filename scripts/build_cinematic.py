@@ -971,14 +971,14 @@ function startMusic(){
         """function musicTone(freq,dur,vol,wave='triangle',delay=0,pan=0){
  if(!state.audio||!state.musicOn||state.muted)return;
  ensureAudioGraph();
- const a=state.audio,now=a.currentTime+delay,o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain(),p=audioPan(640+pan*560);
+ const a=state.audio,now=a.currentTime+delay;if(!Number.isFinite(now)||!Number.isFinite(freq)||!Number.isFinite(dur)||!Number.isFinite(vol))return;const o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain(),p=audioPan(640+pan*560);
  o.type=wave;o.frequency.setValueAtTime(freq,now);f.type='lowpass';f.frequency.value=wave==='sawtooth'?1250:3200;
  g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.018);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
  o.connect(f);f.connect(g);g.connect(p);p.connect(state.musicBus);o.start(now);o.stop(now+dur+.03);
 }
 function musicNoise(dur,vol,filterType,freq,delay=0){
  if(!state.audio||!state.musicOn||state.muted)return;
- const a=state.audio,now=a.currentTime+delay,src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+ const a=state.audio,now=a.currentTime+delay;if(!Number.isFinite(now)||!Number.isFinite(dur)||!Number.isFinite(vol)||!Number.isFinite(freq))return;const src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
  src.buffer=state.noiseBuffer;f.type=filterType;f.frequency.value=freq;
  g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.006);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
  src.connect(f);f.connect(g);g.connect(state.musicBus);src.start(now);src.stop(now+dur+.015);
@@ -1026,14 +1026,16 @@ function startMusic(){
   if(!state.musicOn||state.muted||!state.audio)return;
   const living=(state.enemies||[]).filter(e=>!e.dead&&e.dying<=0);
   const boss=living.some(e=>e.type==='siege');
-  const threat=state.screen==='game'?clamp(living.length*.16+(boss?.42:0)+(state.incomingWarning?.timer>0?.16:0),0,1):0;
-  upperGain.gain.setTargetAtTime(.0005+threat*.012,a.currentTime,.22);
+  const rawThreat=state.screen==='game'?living.length*.16+(boss?.42:0)+(state.incomingWarning?.timer>0?.16:0):0;
+  const threat=Number.isFinite(rawThreat)?clamp(rawThreat,0,1):0;
+  const musicNow=Number.isFinite(a.currentTime)?a.currentTime:0;
+  upperGain.gain.setTargetAtTime(.0005+threat*.012,musicNow,.22);
   const step=state.musicStep++,bar=Math.floor(step/4),degree=melody[step%melody.length];
   const note=scale[degree],pan=Math.sin(step*.47)*.34;
   if(step%4===0){
    const chordRoot=root*progressions[bar%progressions.length];
    const chord=[chordRoot,chordRoot*1.189,chordRoot*1.498,chordRoot*2];
-   for(let i=0;i<pad.length;i++)pad[i].osc.frequency.setTargetAtTime(chord[i],a.currentTime,.36);
+   for(let i=0;i<pad.length;i++)pad[i].osc.frequency.setTargetAtTime(Number.isFinite(chord[i])?chord[i]:root,musicNow,.36);
    musicTone(chordRoot*.5,.42,.018+threat*.014,'sine',0,-.2);
    if(threat>.16)musicNoise(.11,.013+threat*.012,'lowpass',210);
   }
