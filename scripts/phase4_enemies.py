@@ -90,7 +90,7 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
         "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;state.totalKills++;addParticles(e.x,e.y,'#bdc4a9',15,1.1);addParticles(e.x-8,e.y-9,kind==='ember'?'#ffbd78':'#95b889',8,.9);sfx('pop');}",
         "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;e.chargeBurst=0;state.totalKills++;enemyDeathBurst(e,kind);sfx(e.type==='siege'?'blast':'pop');}"
     )
-        patch(
+    patch(
         "make Hushcap prioritize tactical defenders",
         "const targetAhead=()=>state.defenders.filter(d=>!d.dead&&d.lane===e.lane&&d.x<e.x&&e.x-d.x<=spec.abilityRange).sort((a,b)=>b.x-a.x)[0];",
         """const targetAhead=()=>{
