@@ -567,6 +567,115 @@ def main():
             page.wait_for_timeout(140)
             page.screenshot(path=str(SCREENSHOTS/"rootglass-sigil-replay.png"), full_page=True)
 
+            # Phase 9: repeated honorary contracts, combat-only losses, medal ranks and saved collection.
+            garden_challenges = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              localStorage.removeItem("greenDefenseChallengeBookV1");
+              q.loadGardenChallengeBook();
+
+              const completeAttempt=({stage=0,lives=3,dew=270,losses=0,boss=false}={})=>{
+                q.resetStage(stage);q.startStage();s.paused=false;
+                s.lives=lives;s.dew=dew;s.destroyedDefenders=0;
+                if(losses>0){
+                  q.placeDef("barkshield",2,1);
+                  const plant=s.defenders.find(d=>d.type==="barkshield");
+                  if(!plant)throw new Error("Could not place defender for loss-tracking test");
+                  q.destroyDef(plant);
+                  if(s.destroyedDefenders!==losses)throw new Error("Combat loss counter did not match the destroyed defender count");
+                }
+                if(boss){
+                  const rootmaw=q.spawnBossForTest(2);
+                  q.damageEnemy(rootmaw,rootmaw.hp+100,"thorn",1);
+                  if(!s.bossDefeatedThisRun)throw new Error("Final Rootmaw kill did not set the per-run boss flag");
+                }
+                q.finishStage();
+                return q.challengeBookSummary();
+              };
+
+              // First qualified clear earns one progress step on the three general oaths.
+              const first=completeAttempt();
+              // Calling the victory function again during the same attempt cannot double-credit.
+              q.finishStage();
+              const duplicate=q.challengeBookSummary();
+
+              // One genuine combat casualty and sub-threshold stats should not pass any general oath.
+              const failed=completeAttempt({stage:0,lives:2,dew:249,losses:1});
+              const afterFailed=q.challengeBookSummary();
+
+              // Four further perfect clears take the first three contracts to gold (5 total).
+              const perfectRuns=[];
+              for(let i=0;i<4;i++)perfectRuns.push(completeAttempt());
+              const afterPerfect=q.challengeBookSummary();
+
+              // Five real final-boss victories independently rank the Rootglass contract to gold.
+              const bossRuns=[];
+              for(let i=0;i<5;i++)bossRuns.push(completeAttempt({stage:2,lives:2,dew:180,boss:true}));
+              const final=q.challengeBookSummary();
+              const stored=JSON.parse(localStorage.getItem("greenDefenseChallengeBookV1")||"null");
+              s.screen="stages";
+              return {first,duplicate,failed,afterFailed,afterPerfect,final,stored,
+                lossesOnLastBossRun:s.destroyedDefenders,
+                bossRuns:bossRuns.length,
+                oneRunGuard:s.gardenChallengesRecordedForRun};
+            }""")
+            assert garden_challenges["first"]["contracts"]["three-hearts"]["clears"] == 1 and garden_challenges["first"]["contracts"]["dew-reserve"]["clears"] == 1 and garden_challenges["first"]["contracts"]["untouched-garden"]["clears"] == 1, f"First qualified win did not advance all three general Garden Oaths: {garden_challenges}"
+            assert garden_challenges["duplicate"]["contracts"] == garden_challenges["first"]["contracts"], f"Duplicate finishStage call credited the same attempt twice: {garden_challenges}"
+            assert garden_challenges["afterFailed"]["contracts"] == garden_challenges["first"]["contracts"], f"Failed contract conditions were incorrectly credited: {garden_challenges}"
+            assert garden_challenges["failed"]["contracts"]["rootglass-hunter"]["clears"] == 0, f"Non-boss clear incorrectly advanced the Rootglass contract: {garden_challenges}"
+            assert garden_challenges["afterPerfect"]["contracts"]["three-hearts"] == {"clears":5,"tier":3} and garden_challenges["afterPerfect"]["contracts"]["dew-reserve"] == {"clears":5,"tier":3} and garden_challenges["afterPerfect"]["contracts"]["untouched-garden"] == {"clears":5,"tier":3}, f"Repeatable general oaths did not reach gold at five qualified clears: {garden_challenges}"
+            assert garden_challenges["final"]["contracts"]["rootglass-hunter"] == {"clears":5,"tier":3}, f"Five actual final Rootmaw kills did not rank the Rootglass contract to gold: {garden_challenges}"
+            assert garden_challenges["final"]["contracts"]["three-hearts"]["clears"] == 10 and garden_challenges["final"]["contracts"]["dew-reserve"]["clears"] == 10 and garden_challenges["final"]["contracts"]["untouched-garden"]["clears"] == 10, f"Boss replays did not continue to count qualifying repeatable oaths: {garden_challenges}"
+            assert garden_challenges["stored"]["version"] == 1 and garden_challenges["stored"]["contracts"] == {k:{"clears":v["clears"]} for k,v in garden_challenges["final"]["contracts"].items()}, f"Versioned challenge profile did not save its completion counters: {garden_challenges}"
+            assert garden_challenges["lossesOnLastBossRun"] == 0 and garden_challenges["oneRunGuard"], f"Per-run combat casualty counter or completion guard was not reset: {garden_challenges}"
+            results["garden-oath-contract-progression"] = garden_challenges
+            page.wait_for_timeout(180)
+            page.screenshot(path=str(SCREENSHOTS/"garden-oath-progress.png"), full_page=True)
+
+            # Reload the page and verify the full challenge collection survives.
+            page.reload(wait_until="load", timeout=120000)
+            page.wait_for_function("window.__GREEN_DEFENSE_QA__", timeout=30000)
+            challenge_reload = page.evaluate("""() => ({
+              summary:window.__GREEN_DEFENSE_QA__.challengeBookSummary(),
+              raw:JSON.parse(localStorage.getItem("greenDefenseChallengeBookV1")||"null")
+            })""")
+            assert challenge_reload["summary"]["persisted"] and challenge_reload["summary"]["contracts"] == garden_challenges["final"]["contracts"], f"Garden Oath ranks/counters did not survive a full reload: {challenge_reload}"
+            results["garden-oath-profile-reload"] = challenge_reload
+
+            # Open the collection page from stage selection, then return using its own control.
+            page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen='stages'")
+            page.wait_for_timeout(180)
+            challenge_button = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,r=q.hitRegions().filter(x=>x.x<650&&x.x+x.w>630&&x.y>560&&x.y<620);
+              return {hits:r,canvas:q.clientPointForLogical(640,589)};
+            }""")
+            assert challenge_button["hits"], f"Stage-selection challenge-book entry was not rendered: {challenge_button}"
+            page.mouse.click(challenge_button["canvas"]["x"],challenge_button["canvas"]["y"])
+            page.wait_for_timeout(160)
+            challenge_screen = page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen")
+            assert challenge_screen == "challenges", f"Challenge-book entry did not open the collection page: {challenge_screen}"
+            page.screenshot(path=str(SCREENSHOTS/"garden-oath-collection.png"), full_page=True)
+            challenge_back = page.evaluate("window.__GREEN_DEFENSE_QA__.clientPointForLogical(640,589)")
+            page.mouse.click(challenge_back["x"],challenge_back["y"])
+            page.wait_for_timeout(140)
+            challenge_return = page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen")
+            assert challenge_return == "stages", f"Challenge-book return control did not restore stage selection: {challenge_return}"
+            results["garden-oath-collection-navigation"] = {"opened":challenge_screen,"returned":challenge_return}
+
+            # A malformed profile is ignored safely; restoring the saved profile recovers all ranks.
+            challenge_corruption = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              const valid=localStorage.getItem("greenDefenseChallengeBookV1");
+              localStorage.setItem("greenDefenseChallengeBookV1","{broken-json");
+              const recovered=q.loadGardenChallengeBook();
+              const safe=q.challengeBookSummary();
+              localStorage.setItem("greenDefenseChallengeBookV1",valid);
+              const restored=q.loadGardenChallengeBook();
+              return {safe: q.challengeBookSummary(),resetProfile:recovered.contracts,restored:q.challengeBookSummary(),valid:JSON.parse(valid)};
+            }""")
+            assert challenge_corruption["resetProfile"]["three-hearts"]["clears"] == 0, f"Malformed challenge profile was not safely reset: {challenge_corruption}"
+            assert challenge_corruption["restored"]["contracts"] == garden_challenges["final"]["contracts"], f"Valid challenge profile could not be restored after malformed data: {challenge_corruption}"
+            results["garden-oath-corrupt-profile-recovery"] = {"safeDefault":challenge_corruption["resetProfile"],"restored":challenge_corruption["restored"]}
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
