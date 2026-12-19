@@ -10,6 +10,7 @@ from phase6_squads import enhance_squads
 from phase7_boss import enhance_boss_encounter
 from phase8_progression import enhance_boss_progression
 from phase9_challenges import enhance_garden_challenges
+from phase10_quality import audit_quality_surface
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1295,6 +1296,7 @@ def main():
     changes.extend(challenge_report['changes'])
     upgraded, audio_report = embed_audio_assets(upgraded, OUT_DIR)
     changes.append("20 pinned CC0 audio assets embedded for offline playback")
+    upgraded, quality_audit_report = audit_quality_surface(upgraded)
     OUT.write_text(upgraded, encoding="utf-8")
     report = {
         "source": SOURCE.name,
@@ -1312,7 +1314,8 @@ def main():
         "boss_phase_7": boss_report,
         "boss_progression_phase_8": progression_report,
         "garden_challenges_phase_9": challenge_report,
-        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, challenge-book reload, adaptive enemy AI/telegraphs, records, and audio checks passed"
+        "fine_grained_quality_phase_10": quality_audit_report,
+        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, challenge-book reload, profile/schema boundaries, storage failure handling, death idempotency, mobile touch input, responsive viewport integrity, adaptive enemy AI/telegraphs, records, and audio checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
