@@ -1284,7 +1284,7 @@ def main():
                 {id:"mosskeeper",lane:4,col:5},
                 {id:"embercup",lane:3,col:6},
                 {id:"barkshield",lane:0,col:6},
-                {id:"bloomweaver",lane:4,col:5}
+                {id:"bloomweaver",lane:4,col:7}
               ];
               const outcomes=[];
               q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
@@ -1304,13 +1304,19 @@ def main():
                   };
                   for(const item of initial)if(!place(item,"opening"))throw new Error("Opening build failed: "+JSON.stringify({stage,item,dew:s.dew}));
                   let queue=buildOrder.map(x=>({...x})),collected=0,collectedValue=0,maxEnemies=0,maxDefenders=s.defenders.length;
+                  // Model deliberate manual collection passes every 15 game seconds.
+                  // This stays inside the authored 18-second drop lifetime with margin.
+                  const collectionInterval=15;let nextCollectionAt=collectionInterval;
                   const maxSeconds=720,dt=1/30,maxSteps=Math.ceil(maxSeconds/dt);
                   let steps=0;
                   for(;steps<maxSteps&&s.screen==="game";steps++){
                     q.step(dt);
-                    const drops=s.drops.slice();
-                    for(const drop of drops){
-                      if(!drop.dead){q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                    if(s.elapsed+1e-8>=nextCollectionAt){
+                      const drops=s.drops.slice();
+                      for(const drop of drops){
+                        if(!drop.dead){q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                      }
+                      while(nextCollectionAt<=s.elapsed+1e-8)nextCollectionAt+=collectionInterval;
                     }
                     // Buy in authored priority order whenever the real purse can cover the exact cost.
                     for(let i=0;i<queue.length;){
@@ -1332,19 +1338,21 @@ def main():
                     lives:s.lives,leaks:3-s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
                     defendersRemaining:s.defenders.filter(d=>!d.dead).length,maxDefenders,maxEnemies,
                     destroyedDefenders:s.destroyedDefenders||0,dewRemaining:s.dew,
-                    dropsCollected:collected,dewCollected:collectedValue,purchases,unbuiltOrders:queue
+                    dropsCollected:collected,dewCollected:collectedValue,purchases,unbuiltOrders:queue,collectionInterval
                   });
                 }
               }finally{Math.random=originalRandom;}
               return {openingBudget:350,initialCost:260,openingRemainder:90,
-                dewbellInvestment:"two producers; each 25 Dewlight every 24s after initial 20s delay; drops auto-collected every simulation tick",
+                dewbellInvestment:"two producers; each 25 Dewlight every 24s after initial 20s delay; drops collected in deliberate manual passes every 15 game seconds (within 18s lifetime)",
                 strategy:"one repeatable multi-lane build order across all three authored stages",
                 maxSimulationSeconds:720,results:outcomes};
             }""")
             assert len(campaign_strategy["results"])==3 and all(x["elapsed"]>0 and x["steps"]>0 for x in campaign_strategy["results"]), f"Campaign strategy sweep did not execute all three authored stages: {campaign_strategy}"
-            assert all(x["screen"] in ("victory","defeat","game") for x in campaign_strategy["results"]), f"Campaign strategy ended in an invalid screen state: {campaign_strategy}"
-            assert all(x["dropsCollected"]>0 and x["dewCollected"]>=50 for x in campaign_strategy["results"]), f"Economy strategy did not actually collect both Dewbell income streams: {campaign_strategy}"
+            assert all(x["screen"]=="victory" and x["victory"] and not x["defeat"] and not x["timedOut"] for x in campaign_strategy["results"]), f"The same ordinary-budget strategy should clear all three authored stages with 15-second Dewlight collection passes: {campaign_strategy}"
+            assert all(x["dropsCollected"]>0 and x["dewCollected"]>=50 and x["collectionInterval"]==15 for x in campaign_strategy["results"]), f"Economy strategy did not collect real Dewbell income on its manual collection cadence: {campaign_strategy}"
             assert all(x["purchases"][0]["id"]=="dewbell" and x["purchases"][0]["kind"]=="opening" for x in campaign_strategy["results"]), f"Opening strategy purchase order is inconsistent: {campaign_strategy}"
+            assert all(x["destroyedDefenders"]==0 and x["lives"]>=1 for x in campaign_strategy["results"]), f"Strategy cleared while losing all lives or losing defenders unexpectedly: {campaign_strategy}"
+            assert campaign_strategy["results"][2]["bossDefeated"] is True, f"Final stage was completed without defeating the actual Ancient Rootmaw boss: {campaign_strategy}"
             results["phase-13-full-campaign-strategy-sweep"] = campaign_strategy
 
             if errors:
