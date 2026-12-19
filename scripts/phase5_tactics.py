@@ -168,8 +168,11 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
     )
     patch(
         "clear Rootmaw target lock at the strike event even when the target vanished",
-        "e.attackHitFired=true;e.attackKind=null;\\n if(!target)return;",
-        "e.attackHitFired=true;e.attackKind=null;\\n if(kind==='siege')e.windupTargetId=null;\\n if(!target)return;"
+        """e.attackHitFired=true;e.attackKind=null;
+ if(!target)return;""",
+        """e.attackHitFired=true;e.attackKind=null;
+ if(kind==='siege')e.windupTargetId=null;
+ if(!target)return;"""
     )
     patch(
         "render actual Rootmaw blast footprint at the strike event",
