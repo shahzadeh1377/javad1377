@@ -74,6 +74,11 @@ def upgrade(source: str) -> tuple[str, list[str]]:
 }"""
     )
     once("longer pose transition", "actor.rigBlend=.12;actor.rigClip=clip;", "actor.rigBlend=.18;actor.rigClip=clip;")
+    once(
+        "advance previous clip during blend",
+        "function update(actor,clip,time,dt){if(!actor)return;if(!actor.rigClip){actor.rigClip='idle';actor.rigTime=0;actor.rigBlend=0;}if(actor.rigClip!==clip){actor.rigPrevClip=actor.rigClip;actor.rigPrevTime=actor.rigTime||0;actor.rigBlend=.12;actor.rigClip=clip;}else actor.rigBlend=Math.max(0,(actor.rigBlend||0)-dt);actor.rigTime=Math.max(0,time);}",
+        "function update(actor,clip,time,dt){if(!actor)return;if(!actor.rigClip){actor.rigClip='idle';actor.rigTime=0;actor.rigBlend=0;}if(actor.rigClip!==clip){actor.rigPrevClip=actor.rigClip;actor.rigPrevTime=actor.rigTime||0;actor.rigBlend=.18;actor.rigClip=clip;}else actor.rigBlend=Math.max(0,(actor.rigBlend||0)-dt);if((actor.rigBlend||0)>0&&actor.rigPrevClip){const prev=CLIPS[actor.rigPrevClip],duration=(prev?.frames||18)/FPS;actor.rigPrevTime=prev?.loop?((actor.rigPrevTime+dt)%duration):Math.min(duration,(actor.rigPrevTime||0)+dt);}actor.rigTime=Math.max(0,time);}"
+    )
 
     # Plants remain visible while their authored death animation plays.
     once(
@@ -121,14 +126,6 @@ def upgrade(source: str) -> tuple[str, list[str]]:
     )
 
     # Add a short local hit-stop on projectile impact, while preserving the game clock.
-    once(
-        "impact hit-stop",
-        """e.hp-=final;e.hit=.24;e.recoil=.22;
- if(impactData){const speed=Math.hypot(impactData.vx||0,impactData.vy||0);""",
-        """e.hp-=final;e.hit=.24;e.recoil=.22;e.hitStop=Math.max(e.hitStop||0,impactData?.critical?.075:impactData?.055:.025);
- if(impactData){const speed=Math.hypot(impactData.vx||0,impactData.vy||0);"""
-    )
-
     # A hit interrupts an attack only before its actual contact event.
     once(
         "interrupt uncommitted enemy strike",
@@ -137,7 +134,7 @@ def upgrade(source: str) -> tuple[str, list[str]]:
         """if(e.dead||e.dying>0)return;
  if(e.attackKind&&!e.attackHitFired){e.attackAnim=0;e.attackKind=null;e.attackHitFired=true;}
  const armor=ENEMIES[e.type].armor;const final=amount*(1-armor*(1-clamp(pierce,0,1)));
- e.hp-=final;e.hit=.24;e.recoil=.22;e.hitStop=Math.max(e.hitStop||0,impactData?.critical?.075:impactData?.055:.025);"""
+ e.hp-=final;e.hit=.24;e.recoil=.22;e.hitStop=Math.max(e.hitStop||0,(impactData && impactData.critical ? .075 : impactData ? .055 : .025));"""
     )
 
     # Capture the target once and apply the damage at the animation's strike frame.
@@ -250,6 +247,32 @@ function sim(dt){"""
  c.save();"""
     )
 
+    once(
+        "distinct guardian idle motion profiles",
+        """const breeze=Math.sin(t*.58+phase)*.45+Math.sin(t*.91+phase*1.7)*.18;
+ const breathing=1+Math.sin(t*1.20+phase)*.0035;
+ const floaty=(type==='mosskeeper'||type==='bloomweaver')?Math.sin(t*.88+phase)*.72:Math.sin(t*.92+phase)*.08;""",
+        """const motionProfile={
+  dewbell:{tempo:1.04,sway:.38,breath:.0040,hover:.26},
+  thornlance:{tempo:.78,sway:.22,breath:.0025,hover:.05},
+  embercup:{tempo:1.34,sway:.30,breath:.0046,hover:.10},
+  barkshield:{tempo:.62,sway:.16,breath:.0030,hover:.025},
+  mosskeeper:{tempo:.86,sway:.55,breath:.0052,hover:.72},
+  bloomweaver:{tempo:.94,sway:.48,breath:.0045,hover:.58}
+ }[type]||{tempo:1,sway:.3,breath:.0035,hover:.1};
+ const breeze=(Math.sin(t*.58*motionProfile.tempo+phase)*.45+Math.sin(t*.91*motionProfile.tempo+phase*1.7)*.18)*motionProfile.sway;
+ const breathing=1+Math.sin(t*1.20*motionProfile.tempo+phase)*motionProfile.breath+Math.sin(t*2.1*motionProfile.tempo+phase*.7)*motionProfile.breath*.22;
+ const floaty=Math.sin(t*.88*motionProfile.tempo+phase)*motionProfile.hover+Math.sin(t*1.71*motionProfile.tempo+phase*1.4)*motionProfile.hover*.16;"""
+    )
+    once(
+        "guardian impact squash",
+        """const sx=scale*breathing*(1+anticipation*.018+strike*.018+impact*.012);
+ const sy=scale*(breathing-anticipation*.032+strike*.035-impact*.035);""",
+        """const hitEnvelope=hit>0?smooth(clamp(hit/.24,0,1)):0;
+ const sx=scale*breathing*(1+anticipation*.018+strike*.018+impact*.012+hitEnvelope*.028);
+ const sy=scale*(breathing-anticipation*.032+strike*.035-impact*.035-hitEnvelope*.052);"""
+    )
+
     # QA-only access is compiled into this test build and disabled in ordinary launches.
     script_end = h.rfind("</script>")
     close = h.rfind("})();", 0, script_end)
@@ -272,6 +295,8 @@ if(new URLSearchParams(location.search).get('qa')==='1'){
         "function destroyDef(d){",
         "e.hitStop=Math.max",
         "actor.rigBlend=.18",
+        "motionProfile=",
+        "actor.rigPrevTime=prev?.loop",
         "window.__GREEN_DEFENSE_QA__",
         "c.globalCompositeOperation='lighter'",
     ]
