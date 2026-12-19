@@ -156,21 +156,27 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
       e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);"""
     )
     patch(
-        "verify Rootmaw target identity before applying damage",
-        "const primaryDamage=damageDefender(blocker,spec.damage,'siege');",
-        "if(blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){const primaryDamage=damageDefender(blocker,spec.damage,'siege');"
+        "commit Rootmaw strike only if its marked target is still the blocker",
+        """if(e.windup<=0){
+      e.attackAnim=.82;e.attackAnimMax=.82;e.attackHitFired=false;
+      e.attackTargetId=blocker.id;e.attackKind='siege';e.attack=spec.interval;
+     }""",
+        """if(e.windup<=0&&blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){
+      e.attackAnim=.82;e.attackAnimMax=.82;e.attackHitFired=false;
+      e.attackTargetId=blocker.id;e.attackKind='siege';e.attack=spec.interval;
+     }"""
     )
     patch(
-        "render actual Rootmaw blast footprint at impact",
-        "addImpact(blocker.x,blocker.y,'slam',1.4);",
-        """addImpact(blocker.x,blocker.y,'slam',1.4);
-      const impactTargets=state.defenders.filter(ally=>ally!==blocker&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-blocker.x,ally.y-blocker.y)<=spec.splashRadius).map(ally=>ally.id);
-      state.impacts.push({x:blocker.x,y:blocker.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:blocker.id,targets:impactTargets});"""
+        "clear Rootmaw target lock at the strike event even when the target vanished",
+        "e.attackHitFired=true;e.attackKind=null;\\n if(!target)return;",
+        "e.attackHitFired=true;e.attackKind=null;\\n if(kind==='siege')e.windupTargetId=null;\\n if(!target)return;"
     )
     patch(
-        "close Rootmaw strike guard and clear its target lock",
-        "if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.attack=spec.interval;sfx('blast');",
-        "if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.windupTargetId=null;e.attack=spec.interval;sfx('blast');}else{e.windup=0;e.windupTargetId=null;e.attack=.24;}"
+        "render actual Rootmaw blast footprint at the strike event",
+        "const primaryDamage=damageDefender(target,spec.damage,'siege');e.impact=.3;",
+        """const blastTargets=state.defenders.filter(ally=>ally!==target&&!ally.dead&&!ally.dying&&Math.hypot(ally.x-target.x,ally.y-target.y)<=spec.splashRadius).map(ally=>ally.id);
+  state.impacts.push({x:target.x,y:target.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:target.id,targets:blastTargets});
+  const primaryDamage=damageDefender(target,spec.damage,'siege');e.impact=.3;"""
     )
 
     patch(
