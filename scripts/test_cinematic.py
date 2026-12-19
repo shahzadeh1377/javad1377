@@ -1355,6 +1355,85 @@ def main():
             assert campaign_strategy["results"][2]["bossDefeated"] is True, f"Final stage was completed without defeating the actual Ancient Rootmaw boss: {campaign_strategy}"
             results["phase-13-full-campaign-strategy-sweep"] = campaign_strategy
 
+            # Phase 15: single-producer final-stage stress test with an anti-air/armor-focused opening.
+            single_producer = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state,originalRandom=Math.random;
+              let seed=0x5a17e3;
+              Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+              q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
+              try{
+                q.resetStage(2);q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
+                const purchases=[];
+                const place=(item,kind)=>{
+                  const count=s.defenders.length,before=s.dew;
+                  q.placeDef(item.id,item.lane,item.col);
+                  if(s.defenders.length>count){
+                    purchases.push({kind,id:item.id,lane:item.lane,col:item.col,at:Math.round(s.elapsed*100)/100,cost:before-s.dew,remainingDew:s.dew});
+                    return true;
+                  }
+                  return false;
+                };
+                const opening=[
+                  {id:"dewbell",lane:2,col:0},
+                  {id:"mosskeeper",lane:0,col:4},
+                  {id:"thornlance",lane:2,col:4},
+                  {id:"barkshield",lane:4,col:4}
+                ];
+                for(const item of opening)if(!place(item,"opening"))throw new Error("Single-producer opening failed: "+JSON.stringify({item,dew:s.dew}));
+                const queue=[
+                  {id:"thornlance",lane:1,col:4},
+                  {id:"embercup",lane:4,col:6},
+                  {id:"mosskeeper",lane:3,col:4},
+                  {id:"bloomweaver",lane:2,col:5},
+                  {id:"thornlance",lane:4,col:6},
+                  {id:"embercup",lane:1,col:6},
+                  {id:"bloomweaver",lane:0,col:5},
+                  {id:"thornlance",lane:3,col:6},
+                  {id:"mosskeeper",lane:4,col:5},
+                  {id:"embercup",lane:3,col:6},
+                  {id:"barkshield",lane:0,col:6},
+                  {id:"bloomweaver",lane:4,col:7}
+                ];
+                let remaining=queue.map(x=>({...x})),collected=0,collectedValue=0,maxEnemies=0,steps=0;
+                const expiredIds=new Set(),collectionInterval=15;
+                let nextCollectionAt=collectionInterval;
+                const dt=1/30,maxSeconds=720,maxSteps=Math.ceil(maxSeconds/dt);
+                for(;steps<maxSteps&&s.screen==="game";steps++){
+                  const priorDrops=s.drops.slice();
+                  q.step(dt);
+                  for(const drop of priorDrops)if(drop.dead&&drop.life<=0)expiredIds.add(drop.id);
+                  if(s.elapsed+1e-8>=nextCollectionAt){
+                    for(const drop of s.drops.slice()){
+                      if(!drop.dead){q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                    }
+                    while(nextCollectionAt<=s.elapsed+1e-8)nextCollectionAt+=collectionInterval;
+                  }
+                  for(let i=0;i<remaining.length;){
+                    const item=remaining[i],spec=q.DEFENDERS.find(x=>x.id===item.id);
+                    const occupied=s.defenders.some(d=>!d.dead&&d.lane===item.lane&&d.col===item.col);
+                    if(spec&&s.dew>=spec.cost&&!occupied&&place(item,"earned")){remaining.splice(i,1);continue;}
+                    i++;
+                  }
+                  maxEnemies=Math.max(maxEnemies,s.enemies.filter(e=>!e.dead&&e.dying<=0).length);
+                }
+                const producerCount=purchases.filter(p=>p.id==="dewbell").length;
+                return {
+                  stage:2,name:q.STAGES[2].fa,screen:s.screen,victory:s.screen==="victory",defeat:s.screen==="defeat",timedOut:s.screen==="game",
+                  elapsed:Math.round(s.elapsed*100)/100,steps,wave:s.wave+1,waveTime:Math.round(s.waveTime*100)/100,
+                  lives:s.lives,leaks:3-s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
+                  defendersRemaining:s.defenders.filter(d=>!d.dead).length,destroyedDefenders:s.destroyedDefenders||0,
+                  maxEnemies,dewRemaining:s.dew,dropsCollected:collected,dewCollected:collectedValue,expiredDrops:expiredIds.size,
+                  collectionInterval,purchases,producerCount,unbuiltOrders:remaining,
+                  openingCost:opening.reduce((sum,x)=>sum+q.DEFENDERS.find(d=>d.id===x.id).cost,0)
+                };
+              }finally{Math.random=originalRandom;}
+            }""")
+            assert single_producer["producerCount"]==1 and single_producer["openingCost"]==335, f"Single-producer scenario did not preserve the intended 335-Dewlight opening: {single_producer}"
+            assert single_producer["steps"]>0 and single_producer["elapsed"]>0 and single_producer["dropsCollected"]>0, f"Single-producer economy scenario failed to simulate or collect any income: {single_producer}"
+            assert single_producer["expiredDrops"]==0, f"A 15-second collection cadence should collect every 18-second Dewlight drop before expiry: {single_producer}"
+            assert single_producer["screen"] in ("victory","defeat","game"), f"Single-producer stress test ended in an invalid state: {single_producer}"
+            results["phase-15-single-producer-final-stage-stress"] = single_producer
+
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
             if failed_requests:
