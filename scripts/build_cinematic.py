@@ -595,7 +595,7 @@ function startMusic(){
 if(new URLSearchParams(location.search).get('qa')==='1'){
  window.__GREEN_DEFENSE_QA__=Object.freeze({
   state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,ENEMIES,DEFENDERS,
-  updateRigAnimation,resolveEnemyStrike,
+  updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,
   step(dt){const wasPaused=state.paused;state.paused=false;sim(dt);state.paused=wasPaused;}
  });
 }
