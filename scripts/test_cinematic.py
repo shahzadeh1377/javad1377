@@ -48,6 +48,58 @@ def main():
             page.screenshot(path=str(SCREENSHOTS/"desktop-title.png"), full_page=True)
             results["boot"] = boot
 
+            tactical = page.evaluate("""() => {
+                const q = window.__GREEN_DEFENSE_QA__;
+                q.resetStage(0);
+                q.startStage();
+                q.state.testMode = true;
+                const first = q.getThreatForecast();
+                q.state.prepTimer = 0;
+                q.state.waveTime = 8;
+                q.state.waveSpawn = 0;
+                const imminent = q.getThreatForecast();
+                q.state.intermission = 5;
+                q.state.waveSpawn = 1;
+                const intermission = q.getThreatForecast();
+                q.state.intermission = 0;
+                q.state.enemies = [{dead:false,dying:0},{dead:true,dying:0}];
+                const clearing = q.getThreatForecast();
+
+                localStorage.removeItem("greenDefenseStageRecordsV1");
+                q.state.stageRecords = {};
+                q.state.stage = 0;
+                q.state.lives = 2;
+                q.state.elapsed = 130;
+                q.state.totalKills = 10;
+                q.state.dew = 120;
+                q.recordStageVictory();
+                q.state.lives = 3;
+                q.state.elapsed = 150;
+                q.state.totalKills = 12;
+                q.recordStageVictory();
+                q.state.elapsed = 140;
+                q.state.totalKills = 14;
+                const bestRecord = q.recordStageVictory();
+
+                q.state.prepTimer = 0;
+                q.state.intermission = 0;
+                q.state.waveTime = 8;
+                q.state.waveSpawn = 0;
+                q.state.enemies = [];
+                q.renderForTest();
+                return {first,imminent,intermission,clearing,bestRecord,
+                    stored:JSON.parse(localStorage.getItem("greenDefenseStageRecordsV1")||"{}")["0"]};
+            }""")
+            assert tactical["first"]["kind"] == "event" and tactical["first"]["type"] == "walker" and tactical["first"]["lane"] == 2, f"Initial threat forecast incorrect: {tactical}"
+            assert abs(tactical["first"]["eta"]-21) < 1e-8, f"Initial forecast ETA must include 12s prep + 9s event time: {tactical}"
+            assert abs(tactical["imminent"]["eta"]-1) < 1e-8, f"Imminent threat ETA incorrect: {tactical}"
+            assert abs(tactical["intermission"]["eta"]-16.5) < 1e-8, f"Intermission forecast must include 5s break + 6.5s prep + 5s event time: {tactical}"
+            assert tactical["clearing"]["kind"] == "clearing" and tactical["clearing"]["alive"] == 1, f"Wave clear state forecast incorrect: {tactical}"
+            assert tactical["bestRecord"]["wins"] == 3 and tactical["bestRecord"]["bestLives"] == 3 and abs(tactical["bestRecord"]["bestTime"]-140) < 1e-8, f"Persistent best record ordering incorrect: {tactical}"
+            assert tactical["stored"]["bestKills"] == 14, f"Best record did not persist its associated kill metric: {tactical}"
+            results["tactical-forecast-and-stage-records"] = tactical
+            page.screenshot(path=str(SCREENSHOTS/"tactical-forecast.png"), full_page=True)
+
             # Draw every baked clip to a transparent target and verify non-empty pixels.
             clip_render = page.evaluate("""() => {
               const rigs=window.GreenDefenseRigs.info().rigs, canvas=document.createElement('canvas');
