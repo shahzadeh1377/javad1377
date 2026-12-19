@@ -745,7 +745,7 @@ const ALIASES="""
     )
     once(
         "enemy impact audio is spatialized",
-        "retaliateFromBarkshield(e,target,spec);sfx('hit');",
+        "sfx('hit');retaliateFromBarkshield(e,target,spec);",
         "retaliateFromBarkshield(e,target,spec);sfx('hit',target.x,1.08);"
     )
     once(
