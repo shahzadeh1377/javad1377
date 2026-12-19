@@ -39,7 +39,7 @@ def upgrade(source: str) -> tuple[str, list[str]]:
     span(
         "subframe atlas interpolation in transparent buffer",
         "function drawOne(c,a,clip,time,x,y,w,h,alpha=1){",
-        "\\nfunction drawAtlas(",
+        "function drawAtlas(",
         """const FRAME_BLEND_BUFFER=document.createElement('canvas');
 const POSE_BLEND_BUFFER=document.createElement('canvas');
 function sizeBlendBuffer(canvas,w,h){
@@ -73,7 +73,7 @@ function drawOne(c,a,clip,time,x,y,w,h,alpha=1){
     span(
         "pose transitions composited offscreen without brightening the background",
         "function drawAtlas(c,a,clip,time,x,y,w,h,actor){",
-        "\\nfunction drawBaked(",
+        "function drawBaked(",
         """function drawAtlas(c,a,clip,time,x,y,w,h,actor){
  if(!a)return false;
  const baseAlpha=c.globalAlpha,blend=actor?smooth(Math.max(0,Math.min(1,(actor.rigBlend||0)/.18))):0,prev=actor?.rigPrevClip;
