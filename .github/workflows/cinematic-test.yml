@@ -1,0 +1,38 @@
+name: Build and test cinematic HTML
+on:
+  push:
+    branches:
+      - animation-cinematic-pass-1
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Build standalone cinematic test HTML
+        run: python scripts/build_cinematic.py
+      - name: Run real Chromium gameplay and rendering tests
+        run: python scripts/test_cinematic.py
+      - name: Upload tested HTML and QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GREEN-DEFENSE-CINEMATIC-TEST
+          path: |
+            dist/GREEN_DEFENSE_CINEMATIC_TEST.html
+            dist/build-report.json
+            dist/qa-report.json
+            dist/qa-screenshots/
+          retention-days: 30
