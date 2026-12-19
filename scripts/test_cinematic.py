@@ -51,12 +51,13 @@ def main():
             enemy_behavior = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 const gd = window.GreenDefense;
+                const spawnId=(type,lane)=>{const index=q.state.enemies.length;q.spawnEnemy(type,lane);const spawned=q.state.enemies[index];if(!spawned)throw new Error('Enemy spawn did not append an actor: '+type);return spawned.id;};
                 q.resetStage(0);
                 q.startStage();
                 q.state.testMode = true;
-                const soloId = q.spawnEnemy("walker",0);
-                const packAId = q.spawnEnemy("walker",1);
-                const packBId = q.spawnEnemy("walker",1);
+                const soloId = spawnId("walker",0);
+                const packAId = spawnId("walker",1);
+                const packBId = spawnId("walker",1);
                 const findEnemy = id => q.state.enemies.find(e => e.id === id);
                 const solo=findEnemy(soloId),packA=findEnemy(packAId),packB=findEnemy(packBId);
                 solo.x=1000;packA.x=1000;packB.x=1120;
@@ -70,7 +71,7 @@ def main():
                 q.startStage();
                 q.placeDef("barkshield",2,1);
                 const shield=q.state.defenders[0];
-                const interruptId=q.spawnEnemy("armored",2);
+                const interruptId=spawnId("armored",2);
                 let armored=findEnemy(interruptId);
                 armored.x=shield.x+95;armored.chargeCooldown=0;
                 q.step(1/60);
@@ -82,7 +83,7 @@ def main():
                 q.startStage();
                 q.placeDef("barkshield",2,1);
                 const chargeShield=q.state.defenders[0];
-                const armoredId=q.spawnEnemy("armored",2);
+                const armoredId=spawnId("armored",2);
                 armored=findEnemy(armoredId);
                 armored.x=chargeShield.x+95;armored.chargeCooldown=0;
                 q.step(1/60);
@@ -95,7 +96,7 @@ def main():
                 q.resetStage(0);
                 q.startStage();
                 for(const [index,type] of ["walker","raider","armored","disruptor","siege"].entries()){
-                    const id=q.spawnEnemy(type,index);
+                    const id=spawnId(type,index);
                     const e=findEnemy(id);
                     q.damageEnemy(e,e.hp+5,"normal");
                 }
