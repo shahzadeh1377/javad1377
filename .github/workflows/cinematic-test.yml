@@ -10,6 +10,7 @@ on:
       - enemy-director-phase-4
       - enemy-director-phase-4-qa2
       - enemy-tactics-phase-5
+      - enemy-coordination-phase-6
   workflow_dispatch:
 permissions:
   contents: write
@@ -42,7 +43,7 @@ jobs:
           gh release create "animation-cinematic-test-${GITHUB_RUN_NUMBER}" \
             "dist/GREEN_DEFENSE_CINEMATIC_TEST.html" \
             --title "GREEN DEFENSE Cinematic Animation Test #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, adaptive soundtrack, tactical forecast and records, expanded multi-lane wave groups, accelerating enemy movement, walker pack momentum, interruptible armored charge, adaptive Mirewing scouting, locked target-aware Hushcap telegraphs, Rootmaw splash-radius previews and retarget cancellation, and class-specific death effects. Main branch and current public release remain unchanged." \
+            --notes "Automated Chromium-tested standalone HTML with 20 pinned CC0 recorded audio assets, adaptive soundtrack, tactical forecast and records, expanded multi-lane wave groups, accelerating enemy movement, walker pack momentum, interruptible armored charge, adaptive Mirewing scouting, locked target-aware Hushcap telegraphs, Rootmaw splash-radius previews and retarget cancellation, recon-to-suppression squad relays, capped Shardback breach follow-through for Greyling packs, and class-specific death effects. Main branch and current public release remain unchanged." \
             --prerelease --target "${GITHUB_SHA}"
       - name: Upload tested HTML and QA evidence
         if: always()
