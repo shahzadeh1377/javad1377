@@ -63,9 +63,8 @@ function advanceRootmawBossPhase(e){
 
     patch(
         "apply phase armor and spore interruption to the boss",
-        "if(e.dead||e.dying>0)return;const armor=ENEMIES[e.type].armor;const final=amount*(1-armor*(1-clamp(pierce,0,1)));",
-        """if(e.dead||e.dying>0)return;
- if(e.isBoss&&kind==='spore'){
+        "const armor=ENEMIES[e.type].armor;const final=amount*(1-armor*(1-clamp(pierce,0,1)));",
+        """if(e.isBoss&&kind==='spore'){
   e.bossExpose=Math.max(e.bossExpose||0,e.bossPhase===3?3.5:2.8);
   if((e.bossPulseWindup||0)>0){
    e.bossPulseWindup=0;e.bossPulseTargetId=null;e.bossPulseCooldown=Math.max(e.bossPulseCooldown||0,3.8);
