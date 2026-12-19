@@ -5,6 +5,7 @@ import hashlib
 from audio_asset_pipeline import embed_audio_assets
 from phase3_gameplay import enhance_gameplay
 from phase4_enemies import enhance_enemies
+from phase5_tactics import enhance_tactics
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1245,7 +1246,7 @@ function resetStage(index){"""
 if(new URLSearchParams(location.search).get('qa')==='1'){
  window.__GREEN_DEFENSE_QA__=Object.freeze({
   state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,ENEMIES,DEFENDERS,
-  updateRigAnimation,resolveEnemyStrike,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,loadAudioSamples,refreshMusicScene,hitRegions:()=>hits.map(h=>({x:h.x,y:h.y,w:h.w,h:h.h,name:h.fn?.name||''})),clientPointForLogical:(x,y)=>{const r=canvas.getBoundingClientRect();return {x:r.left+view.ox+x*view.scale,y:r.top+view.oy+y*view.scale,scale:view.scale,ox:view.ox,oy:view.oy,rect:{left:r.left,top:r.top,width:r.width,height:r.height}}},topElementAtClient:(x,y)=>{const e=document.elementFromPoint(x,y);return {tag:e?.tagName||'',id:e?.id||'',cls:typeof e?.className==='string'?e.className:'',canvas:e===canvas}},
+  updateRigAnimation,resolveEnemyStrike,updateRaiderFlight,planRaiderRoute,beginRaiderOrbit,removeDefAt,selectShovel,returnToMainMenu,drawEnemy,sfx,audioInit,startMusic,stopMusic,audioDiagnostics,loadAudioSamples,refreshMusicScene,hitRegions:()=>hits.map(h=>({x:h.x,y:h.y,w:h.w,h:h.h,name:h.fn?.name||''})),clientPointForLogical:(x,y)=>{const r=canvas.getBoundingClientRect();return {x:r.left+view.ox+x*view.scale,y:r.top+view.oy+y*view.scale,scale:view.scale,ox:view.ox,oy:view.oy,rect:{left:r.left,top:r.top,width:r.width,height:r.height}}},topElementAtClient:(x,y)=>{const e=document.elementFromPoint(x,y);return {tag:e?.tagName||'',id:e?.id||'',cls:typeof e?.className==='string'?e.className:'',canvas:e===canvas}},
   step(dt){const wasPaused=state.paused;state.paused=false;sim(dt);state.paused=wasPaused;}
  });
 }
@@ -1278,6 +1279,8 @@ def main():
     changes.extend(gameplay_report['changes'])
     upgraded, enemy_report = enhance_enemies(upgraded)
     changes.extend(enemy_report['changes'])
+    upgraded, tactics_report = enhance_tactics(upgraded)
+    changes.extend(tactics_report['changes'])
     upgraded, audio_report = embed_audio_assets(upgraded, OUT_DIR)
     changes.append("20 pinned CC0 audio assets embedded for offline playback")
     OUT.write_text(upgraded, encoding="utf-8")
@@ -1292,7 +1295,8 @@ def main():
         "audio_assets": audio_report,
         "gameplay_phase_3": gameplay_report,
         "enemy_phase_4": enemy_report,
-        "checks": "cinematic, tactical, enemy movement/AI/effects, records, and audio checks passed"
+        "enemy_phase_5": tactics_report,
+        "checks": "cinematic, tactical, adaptive enemy AI/telegraphs, records, and audio checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
