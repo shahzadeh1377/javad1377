@@ -240,7 +240,7 @@ function sim(dt){"""
     )
     once(
         "hit-stop affects locomotion but not cooldowns",
-        "const movementFactor=e.rooted>0||e.hitStun>0||e.hitStop>0?0:slowFactor;",
+        "const movementFactor=e.rooted>0||e.hitStun>0?0:slowFactor;",
         "const movementFactor=e.rooted>0||e.hitStun>0||e.hitStop>0?0:slowFactor;"
     )
     once(
@@ -700,7 +700,7 @@ const ALIASES="""
     )
     once(
         "accelerate root motion into stride",
-        "const movementFactor=e.rooted>0||e.hitStun>0?0:slowFactor;",
+        "const movementFactor=e.rooted>0||e.hitStun>0||e.hitStop>0?0:slowFactor;",
         "const entryProgress=clamp((e.entryTime||0)/Math.max(.01,e.entryDuration||.75),0,1);const entryAcceleration=.18+.82*(entryProgress*entryProgress*(3-2*entryProgress));\n   const movementFactor=e.rooted>0||e.hitStun>0||e.hitStop>0?0:slowFactor*entryAcceleration;"
     )
     once(
