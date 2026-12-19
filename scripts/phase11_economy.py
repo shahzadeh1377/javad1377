@@ -5,10 +5,10 @@ import re
 
 def audit_economy_surface(html: str) -> tuple[str, dict]:
     """Static economy contract audit for the assembled, runnable game document."""
-    match = re.search(r"const DEFENDERS\\s*=\\s*\\[(.*?)\\n\\];", html, re.S)
+    match = re.search(r"const DEFENDERS\s*=\s*\[(.*?)\n\];", html, re.S)
     if not match:
         raise RuntimeError("Could not locate the authored defender catalogue")
-    entries = re.findall(r"\\{id:'([a-z0-9]+)'[^}]*?cost:(\\d+),hp:(\\d+)", match.group(1))
+    entries = re.findall(r"\{id:'([a-z0-9]+)'[^}]*?cost:(\d+),hp:(\d+)", match.group(1))
     if len(entries) != 6:
         raise RuntimeError(f"Expected six authored defender definitions, found {len(entries)}")
     prices = {name: {"cost": int(cost), "hp": int(hp)} for name, cost, hp in entries}
