@@ -156,11 +156,9 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
       e.attackAnim=spec.windupTime;e.attackAnimMax=spec.windupTime;addImpact(e.x,e.y,'warning',1.0);"""
     )
     patch(
-        "only resolve Rootmaw slam against its locked target",
-        """if(e.windup<=0){
-      const primaryDamage=damageDefender(blocker,spec.damage,'siege');""",
-        """if(e.windup<=0&&blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){
-      const primaryDamage=damageDefender(blocker,spec.damage,'siege');"""
+        "verify Rootmaw target identity before applying damage",
+        "const primaryDamage=damageDefender(blocker,spec.damage,'siege');",
+        "if(blocker.id===e.windupTargetId&&state.defenders.some(d=>d.id===e.windupTargetId&&!d.dead&&d.dying<=0)){const primaryDamage=damageDefender(blocker,spec.damage,'siege');"
     )
     patch(
         "render actual Rootmaw blast footprint at impact",
@@ -170,9 +168,9 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
       state.impacts.push({x:blocker.x,y:blocker.y,kind:'siege-impact',age:0,life:.72,max:.72,radius:spec.splashRadius,targetId:blocker.id,targets:impactTargets});"""
     )
     patch(
-        "clear Rootmaw target lock after committed slam",
+        "close Rootmaw strike guard and clear its target lock",
         "if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.attack=spec.interval;sfx('blast');",
-        "if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.windupTargetId=null;e.attack=spec.interval;sfx('blast');"
+        "if(blocker.hp<=0)destroyDef(blocker);retaliateFromBarkshield(e,blocker,spec);e.windupTargetId=null;e.attack=spec.interval;sfx('blast');}else{e.windup=0;e.windupTargetId=null;e.attack=.24;}"
     )
 
     patch(
