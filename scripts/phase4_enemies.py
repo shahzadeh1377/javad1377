@@ -22,7 +22,7 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
         ("raider flight pace", "raider:{id:'raider',name:'Mirewing',title:'پشهٔ ریشه‌خوار',hp:118,speed:31,airSpeed:225,damage:23,interval:1.05,armor:0,radius:25,stopRange:43,retaliationScale:.85,flightOrbit:1.35,flightHeight:82,diveDamage:23,diveDisable:.55,strideLength:24,scanTargets:5,landOffset:68,desc:'ابتدا از بالای خطوط دفاعی می‌گذرد، روی حداکثر پنج گیاه کلیدی در مسیرهای متفاوت حلقه می‌زند، پس از گشت هوایی به ورودی راستِ مسیر اولیه بازمی‌گردد، فرود می‌آید و از ابتدای مسیر به سمت دفاع پیشروی می‌کند. هاگ خزه‌بان پروازش را قطع می‌کند.'},",
          "raider:{id:'raider',name:'Mirewing',title:'پشهٔ ریشه‌خوار',hp:118,speed:32.5,airSpeed:238,damage:23,interval:1.05,armor:0,radius:25,stopRange:43,retaliationScale:.85,flightOrbit:1.35,flightHeight:82,diveDamage:23,diveDisable:.55,strideLength:24,scanTargets:5,landOffset:68,desc:'ابتدا از بالای خطوط دفاعی می‌گذرد، روی حداکثر پنج گیاه کلیدی در مسیرهای متفاوت حلقه می‌زند، پس از گشت هوایی به ورودی راستِ مسیر اولیه بازمی‌گردد، فرود می‌آید و از ابتدای مسیر به سمت دفاع پیشروی می‌کند. هاگ خزه‌بان پروازش را قطع می‌کند.'},"),
         ("armored charge stats", "armored:{id:'armored',name:'Shardback',title:'بلورپشت',hp:285,speed:9.2,damage:34,interval:1.6,armor:.48,radius:31,stopRange:49,strideLength:14,retaliationScale:1.1,desc:'زرهٔ بلوری ۴۸٪ آسیب را می‌گیرد؛ نیزه‌خار با نفوذ زره ۶۸٪ پاسخ طراحی‌شده است.'},",
-         "armored:{id:'armored',name:'Shardback',title:'بلورپشت',hp:285,speed:9.7,damage:34,interval:1.6,armor:.48,radius:31,stopRange:49,strideLength:14,retaliationScale:1.1,chargeWindup:.72,chargeDuration:.86,chargeCooldown:8.2,chargeSpeed:1.62,chargeDamage:1.18,desc:'زرهٔ بلوری ۴۸٪ آسیب را می‌گیرد؛ گاهی با هشدار پوسته‌ای ۰٫۷۲ ثانیه‌ای یورش می‌برد. ضربهٔ رهگیر می‌تواند یورش را قطع کند.'},"),
+         "armored:{id:'armored',name:'Shardback',title:'بلورپشت',hp:285,speed:9.7,damage:34,interval:1.6,armor:.48,radius:31,stopRange:49,strideLength:14,retaliationScale:1.1,chargeWindup:.72,chargeDuration:1.8,chargeCooldown:8.2,chargeSpeed:3.4,chargeDamage:1.18,desc:'زرهٔ بلوری ۴۸٪ آسیب را می‌گیرد؛ گاهی با هشدار پوسته‌ای ۰٫۷۲ ثانیه‌ای یورش می‌برد. ضربهٔ رهگیر می‌تواند یورش را قطع کند.'},"),
         ("Hushcap speed", "disruptor:{id:'disruptor',name:'Hushcap',title:'خاموش‌کلاه',hp:158,speed:12.5,damage:12,interval:1.5,armor:.05,radius:27,stopRange:45,strideLength:24,retaliationScale:.7,specialCooldown:12.5,telegraphTime:1.75,disableDuration:4.5,abilityRange:880,desc:'نگهبان جلوی خود در همان مسیر را با تلگراف ۱٫۷۵ ثانیه‌ای خاموش می‌کند؛ خزه‌بان طلسم را قطع می‌کند.'},",
          "disruptor:{id:'disruptor',name:'Hushcap',title:'خاموش‌کلاه',hp:158,speed:13,damage:12,interval:1.5,armor:.05,radius:27,stopRange:45,strideLength:24,retaliationScale:.7,specialCooldown:12.5,telegraphTime:1.75,disableDuration:4.5,abilityRange:880,desc:'نگهبان ارزشمند جلوی خود را با تلگراف ۱٫۷۵ ثانیه‌ای خاموش می‌کند؛ خزه‌بان طلسم را قطع می‌کند.'},"),
         ("siege speed", "siege:{id:'siege',name:'Rootmaw',title:'ریشه‌کوب',hp:1100,speed:6.2,damage:80,interval:3.25,armor:.18,radius:48,stopRange:61,strideLength:11,retaliationScale:1.25,windupTime:1.15,splashRadius:105,splashDamage:30,desc:'غول سنگین؛ ضربهٔ کوبشی با هشدار ۱٫۱۵ ثانیه‌ای و آسیب جانبی؛ سنگر و چیدمان پراکنده پاسخ‌اند.'}",
@@ -127,7 +127,7 @@ function damageEnemy(e,amount,kind='normal',pierce=0,impactData=null){
    }
   }else if(e.chargeBurst>0){e.chargeBurst=Math.max(0,e.chargeBurst-dt);}
   if(e.type==='armored'&&e.chargeWindup<=0&&e.chargeBurst<=0&&e.chargeCooldown<=0&&e.hitStun<=0){
-   const target=state.defenders.filter(d=>!d.dead&&d.lane===e.lane&&d.x<e.x&&e.x-d.x>spec.stopRange+64&&e.x-d.x<320).sort((a,b)=>(e.x-a.x)-(e.x-b.x))[0];
+   const target=state.defenders.filter(d=>!d.dead&&d.lane===e.lane&&d.x<e.x&&e.x-d.x>spec.stopRange+14&&e.x-d.x<spec.stopRange+150).sort((a,b)=>(e.x-a.x)-(e.x-b.x))[0];
    if(target){
     e.chargeWindup=spec.chargeWindup;e.attackTargetId=target.id;
     addImpact(e.x,e.y-16,'charge-warning',.95);addFloat(e.x,e.y-48,'پوسته در حال بارگیری','#d9efff');
@@ -151,11 +151,11 @@ function damageEnemy(e,amount,kind='normal',pierce=0,impactData=null){
    if(e.type==='armored'&&e.chargeBurst>0)desiredSpeed*=spec.chargeSpeed||1.62;
    if(e.rooted>0||e.hitStun>0||e.chargeWindup>0||e.knockback>3)desiredSpeed=0;
    const previousSpeed=e.moveSpeed||0;
-   const accelRate=desiredSpeed>previousSpeed?(e.type==='siege'?1.9:e.type==='armored'?2.8:e.type==='raider'?3.4:3.8):(desiredSpeed===0?9.5:5.2);
+   const accelRate=desiredSpeed>previousSpeed?(e.type==='siege'?1.9:e.type==='armored'?(e.chargeBurst>0?6.2:2.8):e.type==='raider'?3.4:3.8):(desiredSpeed===0?9.5:5.2);
    e.moveSpeed=previousSpeed+(desiredSpeed-previousSpeed)*(1-Math.exp(-accelRate*dt));
    const movementFactor=desiredSpeed>0?1:0;
    if(e.knockback>3&&e.hitStun<=0){e.x+=(e.knockbackDir||1)*e.knockback*dt;}
-   else if(e.moveSpeed>.15){
+   else if(desiredSpeed>0&&e.moveSpeed>.15){
     const stride=spec.strideLength||22,travel=e.moveSpeed*dt;
     e.walk+=travel/stride*(Math.PI*2);
     e.x-=travel;
