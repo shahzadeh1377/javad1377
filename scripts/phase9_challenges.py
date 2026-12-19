@@ -102,8 +102,8 @@ loadGardenChallengeBook();
 
     patch(
         "mark the unique shovel path as a voluntary harvest",
-        "destroyDef(d);",
-        "destroyDef(d,'harvest');"
+        "state.dew+=refund;\\n  destroyDef(d);",
+        "state.dew+=refund;\\n  destroyDef(d,'harvest');"
     )
 
     patch(
