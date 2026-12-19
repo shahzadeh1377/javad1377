@@ -300,7 +300,7 @@ def main():
               breaker.attackHitFired=false;breaker.chargeBurst=1;
               const spawnWalker=(lane,x)=>{
                 q.spawnEnemy("walker",lane);
-                const e=s.enemies[s.enemies.length-1];e.x=x;e.prevX=x;e.y=q.getPlantingPointsForTest().find(p=>p.lane===lane&&p.col===0).y;
+                const e=s.enemies[s.enemies.length-1];e.x=x;e.prevX=x;
                 return e;
               };
               const near=spawnWalker(2,breaker.x+100);
