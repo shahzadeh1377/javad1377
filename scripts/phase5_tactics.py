@@ -231,7 +231,7 @@ def enhance_tactics(html: str) -> tuple[str, dict]:
   ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(fx.x,fx.y,ring*.72,0,Math.PI*2);ctx.stroke();
   if(target){ctx.strokeStyle='rgba(255,227,176,'+(.9*fade)+')';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(target.x,target.y-18,27+3*Math.sin(fx.age*20),12,0,0,Math.PI*2);ctx.stroke();}
   for(const id of (fx.targets||[])){
-   const d=state.defenders.find(v=>v.id===id&&!v.dead&&v.dying<=0);
+   const d=state.defenders.find(v=>v.id===id&&!v.dead);
    if(d){ctx.strokeStyle='rgba(255,206,149,'+(.72*fade)+')';ctx.lineWidth=2;ctx.beginPath();ctx.arc(d.x,d.y-18,18+2*Math.sin(fx.age*16),0,Math.PI*2);ctx.stroke();}
   }
  }else if(fx.kind==='warning-cancel'){
