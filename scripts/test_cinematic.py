@@ -188,10 +188,12 @@ def main():
             }""")
             assert shovel_hit["matches"], f"Shovel control did not register a rendered hit region: {shovel_hit}"
             shovel_box = shovel_hit["matches"][-1]
-            page.mouse.click(shovel_box["x"]+shovel_box["w"]/2,shovel_box["y"]+shovel_box["h"]/2)
+            client_point = page.evaluate("""({x,y}) => window.__GREEN_DEFENSE_QA__.clientPointForLogical(x,y)""",
+              {"x":shovel_box["x"]+shovel_box["w"]/2,"y":shovel_box["y"]+shovel_box["h"]/2})
+            page.mouse.click(client_point["x"],client_point["y"])
             page.wait_for_timeout(80)
             selected_tool = page.evaluate("window.__GREEN_DEFENSE_QA__.state.selected")
-            assert selected_tool == "__shovel__", f"Shovel card did not activate: {selected_tool}"
+            assert selected_tool == "__shovel__", f"Shovel card did not activate: selected={selected_tool}, hit={shovel_hit}, client={client_point}"
             page.mouse.click(431.92,385.92)  # logical cell (lane 2, column 1)
             page.wait_for_timeout(120)
             harvest = page.evaluate("""() => {
