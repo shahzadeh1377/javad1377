@@ -290,6 +290,302 @@ function sim(dt){"""
  const sy=scale*(breathing-anticipation*.032+strike*.035-impact*.035-hitEnvelope*.052);"""
     )
 
+
+    # A much more visible 2.5D treatment for the existing enemy artwork.
+    once(
+        "enemy multi-angle perspective and volumetric silhouette",
+        """c.rotate(rot-recoil*.035);c.scale(scale*sx*(1-recoil*.035),scale*sy);""",
+        """const gaitYaw=moving?Math.sin(walkPhase*.52+(e?.id||0)*.23)*.115:Math.sin(idlePhase*.62+(e?.id||0)*.31)*.065;
+ const impactYaw=hit>0?clamp((e?.impactAngle||0)*.22,-.18,.18)*hit:0;
+ const airborneYaw=airborne?clamp((e?.flightBank||0)*.34,-.24,.24):0;
+ const turnYaw=clamp((e?.visualYaw||0)+gaitYaw+impactYaw+airborneYaw+anticipation*.12-followThrough*.10,-.58,.58);
+ const perspective=1-.15*Math.abs(Math.sin(turnYaw));
+ c.rotate(rot-recoil*.035);
+ c.transform(1,0,Math.sin(turnYaw)*.22,1,0,0);
+ c.scale(scale*sx*perspective*(1-recoil*.035),scale*sy);"""
+    )
+    once(
+        "enemy extruded depth pass",
+        """const clipTime=e?.rigTime??(clip==='walk'?((walkPhase/(Math.PI*2))%1):idlePhase);
+ if(!window.GreenDefenseRigs?.drawBaked(c,type,clip,clipTime,-w/2,-h/2,w,h,e))c.drawImage(image,-w/2,-h/2,w,h);
+ c.restore();""",
+        """const clipTime=e?.rigTime??(clip==='walk'?((walkPhase/(Math.PI*2))%1):idlePhase);
+ // A displaced dark copy creates a readable side plane, like a small volumetric turntable render.
+ c.save();c.globalAlpha=.18+.08*Math.abs(Math.sin(turnYaw));c.filter='brightness(.18) saturate(.48)';
+ const depthOffset=Math.sign(turnYaw||1)*(-4.2);
+ if(!window.GreenDefenseRigs?.drawBaked(c,type,clip,clipTime,-w/2+depthOffset,-h/2+3,w,h,e))c.drawImage(image,-w/2+depthOffset,-h/2+3,w,h);
+ c.restore();
+ if(!window.GreenDefenseRigs?.drawBaked(c,type,clip,clipTime,-w/2,-h/2,w,h,e))c.drawImage(image,-w/2,-h/2,w,h);
+ c.restore();
+ // Animated rim light makes the turn direction and body volume legible on every enemy.
+ c.save();c.globalAlpha=.14+.12*Math.abs(Math.sin(turnYaw+idlePhase*.25));
+ c.strokeStyle=type==='disruptor'?'#d7b7fb':type==='siege'?'#f3c28d':type==='raider'?'#e4e6a8':'#c6e8d0';
+ c.lineWidth=1.6;c.lineCap='round';
+ const rimSide=Math.sin(turnYaw)>=0?1:-1;
+ c.beginPath();c.moveTo(rimSide*w*.28,-h*.43);c.quadraticCurveTo(rimSide*w*.50,-h*.12,rimSide*w*.37,h*.18);c.stroke();
+ c.restore();"""
+    )
+
+    # Smoothly damp orientation toward the actual flight/knockback direction.
+    once(
+        "enemy orientation spring",
+        """e.vx=(e.x-e.prevX)/Math.max(dt,.0001);e.vy=0;
+  let enemyClip='idle',enemyClipTime=e.phase;""",
+        """e.vx=(e.x-e.prevX)/Math.max(dt,.0001);e.vy=0;
+  const yawTarget=clamp(Math.atan2(e.vy||0,Math.max(28,Math.abs(e.vx||spec.speed)))*.62,-.34,.34);
+  const yawAlpha=1-Math.exp(-dt*10);
+  e.visualYaw=(e.visualYaw||0)+(yawTarget-(e.visualYaw||0))*yawAlpha;
+  let enemyClip='idle',enemyClipTime=e.phase;"""
+    )
+
+    # Add a proper shovel tool with a partial refund and the plant's death animation.
+    once(
+        "plant harvest tool logic",
+        """function message(t){state.lastMessage=t;state.messageTime=2.0;}""",
+        """function removeDefAt(lane,col){
+ const d=state.defenders.find(v=>!v.dead&&v.lane===lane&&v.col===col);
+ if(!d){message('در این خانه گیاهی برای برداشت نیست.');sfx('click');return false;}
+ const spec=DEFENDERS.find(x=>x.id===d.type),refund=Math.floor((spec?.cost||0)*.5);
+ state.dew+=refund;
+ destroyDef(d);
+ addParticles(d.x,d.y,'#d7c58b',15,.9);
+ addFloat(d.x,d.y-42,'+'+refund+' شبنم','#ffe5a2');
+ message('گیاه برداشته شد؛ نصف هزینه بازگشت.');
+ sfx('shovel');
+ return true;
+}
+function selectShovel(){
+ if(state.screen!=='game'||state.paused)return;
+ state.selected=state.selected==='__shovel__'?null:'__shovel__';
+ message(state.selected==='__shovel__'?'ابزار برداشت فعال است؛ روی گیاه موردنظر بزنید.':'ابزار برداشت غیرفعال شد.');
+ sfx('click');
+}
+function returnToMainMenu(){
+ state.selected=null;state.paused=false;state.screen='menu';
+ state.acc=0;message('به منوی اصلی بازگشتید.');sfx('menu');
+}
+function message(t){state.lastMessage=t;state.messageTime=2.0;}"""
+    )
+
+    # Place the shovel control beside the six seed cards.
+    once(
+        "draw shovel tool card",
+        """function drawHUD(){
+ panel(14,8,1252,31,.76);""",
+        """function drawShovelCard(){
+ const x=970,y=44,w=148,h=110,active=state.selected==='__shovel__';
+ ctx.save();
+ const g=ctx.createLinearGradient(x,y,x,y+h);g.addColorStop(0,active?'#fff0d5':'#e9eadb');g.addColorStop(.55,active?'#e9c99a':'#d0d8c4');g.addColorStop(1,active?'#b47f61':'#9aaa91');
+ ctx.shadowColor=active?'rgba(234,177,106,.62)':'rgba(24,47,34,.18)';ctx.shadowBlur=active?17:7;ctx.shadowOffsetY=3;
+ rr(ctx,x,y,w,h,13,g,active?'#bd7548':'#6d8269',active?2.5:1.4);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ rr(ctx,x+5,y+5,w-10,h-10,10,'rgba(255,255,255,.18)','rgba(255,255,255,.25)',1);
+ // Hand-drawn shovel icon with a polished metal head and wooden grip.
+ ctx.save();ctx.translate(x+37,y+55);ctx.rotate(-.63);
+ ctx.lineCap='round';ctx.strokeStyle='#704d32';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(0,26);ctx.stroke();
+ ctx.strokeStyle='#d9b17a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,3);ctx.lineTo(-2,23);ctx.stroke();
+ ctx.fillStyle='#91a5a0';ctx.strokeStyle='#526e68';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-9,-7);ctx.quadraticCurveTo(-14,-18,-5,-25);ctx.quadraticCurveTo(0,-29,5,-25);ctx.quadraticCurveTo(14,-18,9,-7);ctx.quadraticCurveTo(0,0,-9,-7);ctx.fill();ctx.stroke();
+ ctx.restore();
+ text('بیل برداشت',x+94,y+33,15,active?'#714a32':'#405844','900','center');
+ text(active?'روی گیاه بزن':'برداشت گیاه',x+94,y+57,11,'#62775e','700','center');
+ line(ctx,x+65,y+70,x+137,y+70,'rgba(84,101,72,.25)',1);
+ text('بازگشت ۵۰٪ هزینه',x+101,y+88,9,'#6f755f','800','center');
+ if(active){ctx.strokeStyle='rgba(255,247,216,.9)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x+37,y+55,31,0,Math.PI*2);ctx.stroke();}
+ ctx.restore();
+ addHit(x,y,w,h,selectShovel);
+}
+function drawHUD(){
+ panel(14,8,1252,31,.76);"""
+    )
+
+    # Give the top bar a compact, predictable set of six controls.
+    once(
+        "HUD menu and gameplay controls",
+        """const pb=button(980,10,62,28,state.paused?'ادامه':'توقف',()=>{state.paused=!state.paused;state.selected=null;sfx('click');});addHit(pb.x,pb.y,pb.w,pb.h,pb.action);
+ const sb=button(1048,10,48,28,state.speed===1?'۱×':'۱٫۵×',()=>{state.speed=state.speed===1?1.5:1;sfx('click');});addHit(sb.x,sb.y,sb.w,sb.h,sb.action);
+ const mu=button(1102,10,48,28,state.musicOn?'موسیقی':'موسیقی ×',()=>{state.musicOn=!state.musicOn;if(state.musicOn){audioInit();startMusic();}else stopMusic();});addHit(mu.x,mu.y,mu.w,mu.h,mu.action);
+ const fx=button(1156,10,48,28,state.sfxOn?'افکت':'افکت ×',()=>{state.sfxOn=!state.sfxOn;});addHit(fx.x,fx.y,fx.w,fx.h,fx.action);
+ const mb=button(1210,10,48,28,state.muted?'صدا ×':'صدا ✓',()=>{state.muted=!state.muted;if(state.muted)stopMusic();else{audioInit();startMusic();} });addHit(mb.x,mb.y,mb.w,mb.h,mb.action);
+ DEFENDERS.forEach(drawCard);""",
+        """const pb=button(948,10,54,28,state.paused?'ادامه':'توقف',()=>{state.paused=!state.paused;state.selected=null;sfx('click');});addHit(pb.x,pb.y,pb.w,pb.h,pb.action);
+ const sb=button(1007,10,42,28,state.speed===1?'۱×':'۱٫۵×',()=>{state.speed=state.speed===1?1.5:1;sfx('click');});addHit(sb.x,sb.y,sb.w,sb.h,sb.action);
+ const mu=button(1053,10,48,28,state.musicOn?'موزیک':'موزیک ×',()=>{state.musicOn=!state.musicOn;if(state.musicOn){audioInit();startMusic();}else stopMusic();});addHit(mu.x,mu.y,mu.w,mu.h,mu.action);
+ const fx=button(1105,10,43,28,state.sfxOn?'افکت':'افکت ×',()=>{state.sfxOn=!state.sfxOn;});addHit(fx.x,fx.y,fx.w,fx.h,fx.action);
+ const mb=button(1152,10,48,28,state.muted?'صدا ×':'صدا ✓',()=>{state.muted=!state.muted;if(state.muted)stopMusic();else{audioInit();startMusic();} });addHit(mb.x,mb.y,mb.w,mb.h,mb.action);
+ const home=button(1204,10,54,28,'منو',returnToMainMenu,false,false);addHit(home.x,home.y,home.w,home.h,home.action);
+ DEFENDERS.forEach(drawCard);drawShovelCard();"""
+    )
+
+    # Make the shovel mode visually distinct on the board and prevent a fake plant preview.
+    once(
+        "shovel placement preview",
+        """if(!occupied){ctx.save();ctx.globalAlpha=.33;drawDefender(state.selected,x,y,state.visualTime,0.82,false,1,0,0,null);ctx.restore();}""",
+        """if(!occupied&&state.selected!=='__shovel__'){ctx.save();ctx.globalAlpha=.33;drawDefender(state.selected,x,y,state.visualTime,0.82,false,1,0,0,null);ctx.restore();}
+  if(state.selected==='__shovel__'){ctx.save();ctx.globalAlpha=.9;ctx.strokeStyle=occupied?'#ffb08d':'rgba(237,229,191,.45)';ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(x,y+8,occupied?25:17,0,Math.PI*2);ctx.stroke();ctx.restore();}"""
+    )
+    once(
+        "show shovel target color",
+        """ctx.strokeStyle=hover?'#fbffe0':occupied?'rgba(195,237,173,.72)':hues[1];""",
+        """ctx.strokeStyle=hover&&state.selected==='__shovel__'?'#ffb18e':hover?'#fbffe0':occupied?'rgba(195,237,173,.72)':hues[1];"""
+    )
+
+    # Add the pause menu with resume, restart, stage select, and main-menu options.
+    once(
+        "full pause menu",
+        """if(state.paused){ctx.fillStyle='rgba(30,48,37,.54)';ctx.fillRect(0,0,W,H);panel(455,250,370,220,.98);text('بازی متوقف است',640,300,27,'#405a43','800','center');const b=button(535,350,210,48,'ادامهٔ بازی',()=>state.paused=false,false,true);addHit(b.x,b.y,b.w,b.h,b.action);}
+}""",
+        """if(state.paused){
+ ctx.fillStyle='rgba(18,35,27,.68)';ctx.fillRect(0,0,W,H);
+ panel(415,178,450,382,.99);
+ text('بازی متوقف است',640,227,29,'#405a43','900','center');
+ text('دفاع فعلی ذخیره شده است؛ می‌توانید ادامه دهید یا مسیر را عوض کنید.',640,258,12,'#70816a','600','center');
+ const resume=button(510,286,260,45,'ادامهٔ بازی',()=>{state.paused=false;sfx('click');},false,true);addHit(resume.x,resume.y,resume.w,resume.h,resume.action);
+ const restart=button(510,342,260,42,'شروع دوبارهٔ این مرحله',()=>{resetStage(state.stage);sfx('click');},false,false);addHit(restart.x,restart.y,restart.w,restart.h,restart.action);
+ const stages=button(510,394,260,42,'انتخاب مرحله',()=>{state.paused=false;state.selected=null;state.screen='stages';sfx('click');},false,false);addHit(stages.x,stages.y,stages.w,stages.h,stages.action);
+ const home=button(510,446,260,45,'بازگشت به منوی اصلی',returnToMainMenu,false,false);addHit(home.x,home.y,home.w,home.h,home.action);
+ text('برای ادامه می‌توانید کلید ESC را هم بزنید.',640,523,11,'#7c886f','600','center');
+}
+}"""
+    )
+
+    # Pause overlay must route pointer clicks through its actual button hitboxes.
+    once(
+        "pause pointer routing",
+        """// While paused, only the central resume control is interactive.
+ if(state.screen==='game'&&state.paused){if(p.x>=535&&p.x<=745&&p.y>=350&&p.y<=398){state.paused=false;sfx('click');}return;}
+ // Use the exact rendered hit region, topmost first.""",
+        """// Pause controls use the same rendered hit regions as the rest of the interface.
+ if(state.screen==='game'&&state.paused){
+  for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(p.x>=h.x&&p.x<=h.x+h.w&&p.y>=h.y&&p.y<=h.y+h.h){h.fn();return;}}
+  return;
+ }
+ // Use the exact rendered hit region, topmost first."""
+    )
+    once(
+        "board click dispatches plant or harvest",
+        """if(state.selected&&p.x>=BOARD.x&&p.x<BOARD.x+BOARD.w&&p.y>=BOARD.y&&p.y<BOARD.y+BOARD.h){const col=Math.floor((p.x-BOARD.x)/CW),lane=Math.floor((p.y-BOARD.y)/RH);placeDef(state.selected,lane,col);}""",
+        """if(state.selected&&p.x>=BOARD.x&&p.x<BOARD.x+BOARD.w&&p.y>=BOARD.y&&p.y<BOARD.y+BOARD.h){
+   const col=Math.floor((p.x-BOARD.x)/CW),lane=Math.floor((p.y-BOARD.y)/RH);
+   if(state.selected==='__shovel__')removeDefAt(lane,col);else placeDef(state.selected,lane,col);
+  }"""
+    )
+    once(
+        "escape opens pause menu",
+        """if(e.key==='Escape'){if(state.screen==='game'){state.selected=null;if(state.paused)state.paused=false;}else if(state.screen==='stages'||state.screen==='help')state.screen='menu';}""",
+        """if(e.key==='Escape'){if(state.screen==='game'){state.selected=null;state.paused=!state.paused;sfx('click');}else if(state.screen==='stages'||state.screen==='help'||state.screen==='intro')state.screen='menu';}"""
+    )
+
+    # Upgrade all short effects into layered synthesized sounds; no external audio files.
+    once(
+        "cinematic layered sound effects",
+        """function sfx(kind){const map={click:[520,.07,'triangle'],plant:[360,.16,'sine'],collect:[880,.15,'sine'],dew:[690,.22,'sine'],thorn:[430,.07,'triangle'],fire:[118,.18,'sawtooth'],spore:[310,.12,'sine'],interrupt:[760,.18,'triangle'],hit:[145,.1,'square'],pop:[230,.18,'triangle'],warn:[260,.35,'sawtooth'],heal:[680,.2,'sine'],win:[660,.55,'triangle'],lose:[110,.7,'sawtooth'],blast:[90,.25,'sawtooth']};const q=map[kind];if(q)tone(...q);}""",
+        """let sharedNoiseBuffer=null;
+function sweepTone(from,to,dur,wave='sine',vol=.04,delay=0){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ const a=state.audio,now=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
+ o.type=wave;o.frequency.setValueAtTime(Math.max(1,from),now);
+ o.frequency.exponentialRampToValueAtTime(Math.max(1,to),now+Math.max(.025,dur));
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,now+Math.max(.035,dur));
+ o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+dur+.02);
+}
+function noiseBurst(dur=.09,vol=.035,filterType='bandpass',freq=1100,delay=0){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ const a=state.audio;
+ if(!sharedNoiseBuffer){
+  const length=Math.floor(a.sampleRate*1.2),buf=a.createBuffer(1,length,a.sampleRate),data=buf.getChannelData(0);
+  for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length*.35);
+  sharedNoiseBuffer=buf;
+ }
+ const now=a.currentTime+delay,src=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain();
+ src.buffer=sharedNoiseBuffer;filter.type=filterType;filter.frequency.setValueAtTime(freq,now);
+ filter.Q.value=filterType==='bandpass'?1.3:.7;
+ gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),now+.004);
+ gain.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ src.connect(filter);filter.connect(gain);gain.connect(a.destination);src.start(now);src.stop(now+dur+.01);
+}
+function sfx(kind){
+ if(!state.audio||state.muted||!state.sfxOn)return;
+ switch(kind){
+  case 'click':sweepTone(640,430,.065,'triangle',.026);break;
+  case 'plant':sweepTone(245,490,.19,'sine',.042);sweepTone(510,840,.17,'triangle',.016,.035);noiseBurst(.045,.012,'highpass',2400,.018);break;
+  case 'collect':case 'dew':sweepTone(620,1240,.19,'sine',.035);sweepTone(920,1480,.13,'sine',.018,.08);break;
+  case 'thorn':sweepTone(260,90,.12,'triangle',.035);noiseBurst(.055,.027,'bandpass',1500,.006);break;
+  case 'fire':sweepTone(145,42,.22,'sawtooth',.07);noiseBurst(.16,.055,'lowpass',420);break;
+  case 'spore':sweepTone(520,235,.24,'sine',.032);sweepTone(280,175,.22,'triangle',.014,.055);break;
+  case 'interrupt':sweepTone(440,1120,.2,'triangle',.035);sweepTone(920,560,.12,'sine',.015,.09);break;
+  case 'hit':noiseBurst(.105,.068,'bandpass',1050);sweepTone(145,52,.12,'triangle',.05,.003);break;
+  case 'pop':noiseBurst(.13,.045,'lowpass',580);sweepTone(210,66,.19,'triangle',.035);break;
+  case 'warn':sweepTone(155,510,.36,'sawtooth',.034);sweepTone(210,620,.28,'triangle',.018,.16);break;
+  case 'heal':sweepTone(420,790,.22,'sine',.032);sweepTone(620,1120,.28,'sine',.019,.09);break;
+  case 'win':[523,659,784,1046].forEach((f,i)=>sweepTone(f,f*1.015,.42,'triangle',.027,i*.105));break;
+  case 'lose':sweepTone(230,48,.66,'sawtooth',.052);noiseBurst(.42,.025,'lowpass',260,.08);break;
+  case 'blast':noiseBurst(.24,.105,'lowpass',330);sweepTone(105,27,.32,'sawtooth',.082);sweepTone(520,90,.15,'triangle',.025,.012);break;
+  case 'shovel':noiseBurst(.13,.046,'highpass',1250);sweepTone(470,135,.20,'triangle',.04);break;
+  case 'enemySpawn':sweepTone(125,245,.19,'sawtooth',.022);noiseBurst(.08,.018,'lowpass',480,.025);break;
+  case 'enemyDeath':noiseBurst(.16,.05,'bandpass',720);sweepTone(240,62,.26,'triangle',.035);break;
+  case 'heavyStep':noiseBurst(.075,.052,'lowpass',190);sweepTone(88,42,.11,'sine',.05);break;
+  case 'menu':sweepTone(520,310,.14,'sine',.024);break;
+  default:tone(330,.08,'sine',.022);
+ }
+}"""
+    )
+
+    # A pulsing, per-stage arpeggio with bass and soft percussive accents.
+    once(
+        "layered battle music",
+        """function startMusic(){
+ stopMusic(); if(!state.musicOn||state.muted||!state.audio)return;
+ const scales=[[392,440,523,587,659,587,523,440],[330,392,440,523,587,523,440,392],[293,349,392,440,523,440,392,349]];
+ const seq=scales[state.stage]||scales[0]; state.musicStep=0;
+ const tick=()=>{if(!state.musicOn||state.muted||!state.audio)return;const f=seq[state.musicStep%seq.length];
+  const a=state.audio, o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.018,a.currentTime+.04);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.52);
+  o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.55);state.musicStep++;
+  state.musicTimer=setTimeout(tick,560);
+ }; tick();
+}
+""",
+        """function musicTone(freq,dur,vol,wave='triangle',delay=0){
+ if(!state.audio||!state.musicOn||state.muted)return;
+ const a=state.audio,now=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
+ o.type=wave;o.frequency.setValueAtTime(freq,now);
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(vol,now+.025);g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+dur+.025);
+}
+function startMusic(){
+ stopMusic();if(!state.musicOn||state.muted||!state.audio)return;
+ const scales=[[392,440,523,587,659,784,659,587,523,440],[330,392,440,523,587,698,587,523,440,392],[293,349,392,440,523,587,523,440,392,349]];
+ const seq=scales[state.stage]||scales[0];state.musicStep=0;
+ const tick=()=>{
+  if(!state.musicOn||state.muted||!state.audio)return;
+  const step=state.musicStep++,f=seq[step%seq.length],root=[98,82.4,73.4][state.stage]||98;
+  musicTone(f,.29,.012,'triangle');
+  if(step%2===0)musicTone(f*1.5,.18,.006,'sine',.055);
+  if(step%4===0){musicTone(root,.34,.026,'sine',.015);musicTone(root*2,.22,.009,'triangle',.04);}
+  if(step%8===0)musicTone(root*.5,.48,.022,'sine',.02);
+  state.musicTimer=setTimeout(tick,330);
+ };tick();
+}
+"""
+    )
+
+    # Add spawn, impact and defeat cues to events already present in the game.
+    once(
+        "enemy entrance sound",
+        """state.enemies.push(enemy);if(flying)planRaiderRoute(enemy);""",
+        """state.enemies.push(enemy);if(flying)planRaiderRoute(enemy);sfx('enemySpawn');"""
+    )
+    once(
+        "enemy defeat sound",
+        """state.totalKills++;addParticles(e.x,e.y,'#bdc4a9',15,1.1);addParticles(e.x-8,e.y-9,kind==='ember'?'#ffbd78':'#95b889',8,.9);sfx('pop');""",
+        """state.totalKills++;addParticles(e.x,e.y,'#bdc4a9',15,1.1);addParticles(e.x-8,e.y-9,kind==='ember'?'#ffbd78':'#95b889',8,.9);sfx('enemyDeath');"""
+    )
+    once(
+        "siege footstep sound",
+        """if(e.type==='siege'){addParticles(e.x-18,e.y+19,'#b99b80',7,.62);addParticles(e.x+15,e.y+19,'#8e7968',6,.52);addImpact(e.x,e.y+17,'footstep-heavy',.48);}""",
+        """if(e.type==='siege'){addParticles(e.x-18,e.y+19,'#b99b80',7,.62);addParticles(e.x+15,e.y+19,'#8e7968',6,.52);addImpact(e.x,e.y+17,'footstep-heavy',.48);sfx('heavyStep');}"""
+    )
+
     # QA-only access is compiled into this test build and disabled in ordinary launches.
     script_end = h.rfind("</script>")
     close = h.rfind("})();", 0, script_end)
