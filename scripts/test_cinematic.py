@@ -183,10 +183,11 @@ def main():
             page.wait_for_timeout(120)
             shovel_hit = page.evaluate("""() => {
               const q=window.__GREEN_DEFENSE_QA__,regions=q.hitRegions();
-              const matches=regions.filter(h=>h.name==='selectShovel');
-              return {matches,screen:q.state.screen,paused:q.state.paused,visible:document.querySelector('canvas')?.getBoundingClientRect().toJSON()};
+              const matches=regions.filter(h=>h.name==='selectShovel'),x=1044,y=99;
+              const covering=regions.filter(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h);
+              return {matches,covering,screen:q.state.screen,paused:q.state.paused,visible:document.querySelector('canvas')?.getBoundingClientRect().toJSON()};
             }""")
-            assert shovel_hit["matches"], f"Shovel control did not register a rendered hit region: {shovel_hit}"
+            assert shovel_hit["matches"] and shovel_hit["covering"] and shovel_hit["covering"][-1]["name"]=="selectShovel", f"Shovel control was not topmost at click point: {shovel_hit}"
             shovel_box = shovel_hit["matches"][-1]
             client_point = page.evaluate("""({x,y}) => {
               const q=window.__GREEN_DEFENSE_QA__,p=q.clientPointForLogical(x,y);
