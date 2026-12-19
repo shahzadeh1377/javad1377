@@ -261,6 +261,13 @@ function sim(dt){"""
  sx*=1+anticipation*.045+strike*.028-followThrough*.012;
  sy*=1-anticipation*.055-strike*.025+followThrough*.018;
  rot+= (e?.attackKind==='contact'?1:0)*followThrough*.018*(e?.knockbackDir||-1);
+ const entryProgress=e&&!airborne?clamp((e.entryTime||0)/Math.max(.01,e.entryDuration||.75),0,1):1;
+ const entryT=clamp(entryProgress/.30,0,1),entrySmooth=entryT*entryT*(3-2*entryT);
+ const entryCrouch=e&&!airborne?1-entrySmooth:0,entryDrive=e&&!airborne?Math.sin(entryProgress*Math.PI):0;
+ bob+=entryCrouch*(type==='siege'?3.1:type==='armored'?2.4:1.75);
+ sx*=1+entryCrouch*.014;
+ sy*=1-entryCrouch*(type==='siege'?.025:.034);
+ rot-=entryCrouch*(type==='siege'?.016:.024)+entryDrive*.045;
  c.save();"""
     )
 
@@ -607,48 +614,6 @@ function startMusic(){
 
     # Natural locomotion: ground contacts must match root travel, and entry must accelerate into the authored gait.
     once(
-        "authored enemy entry pose clip",
-        """const CLIPS={
- idle:{frames:32,loop:true}, walk:{frames:24,loop:true},
- attack:{frames:18,loop:false}, special:{frames:20,loop:false},
- hit:{frames:8,loop:false}, death:{frames:18,loop:false}
-};""",
-        """const CLIPS={
- idle:{frames:32,loop:true}, walk:{frames:24,loop:true},
- attack:{frames:18,loop:false}, special:{frames:20,loop:false},
- hit:{frames:8,loop:false}, death:{frames:18,loop:false},
- entry:{frames:18,loop:false}
-};"""
-    )
-    once(
-        "enemy atlas includes entry clip",
-        "const ENEMY_CLIPS=['idle','walk','attack','special','hit','death'];",
-        "const ENEMY_CLIPS=['idle','walk','attack','special','hit','death','entry'];"
-    )
-    once(
-        "authored entry anticipation and follow through tracks",
-        "const ALIASES=",
-        """TRACKS.entry={
- body:[[0,0],[2,-.18],[5,-.68],[8,.42],[12,.16],[17,0]],
- head:[[0,0],[3,-.28],[7,.18],[11,.04],[17,0]],
- crown:[[0,-.24],[5,.34],[9,-.08],[17,0]],
- left:[[0,0],[4,-.68],[8,.52],[12,.08],[17,0]],
- right:[[0,0],[4,.32],[8,-.54],[12,-.06],[17,0]],
- legA:[[0,0],[4,.48],[7,-.12],[12,0],[17,0]],
- legB:[[0,0],[4,-.48],[7,.12],[12,0],[17,0]],
- wing:[[0,.08],[3,-.62],[7,.46],[11,-.18],[17,0]],
- shell:[[0,0],[4,-.18],[8,.34],[13,.08],[17,0]],
- jaw:[[0,0],[4,-.3],[8,.16],[12,.05],[17,0]],
- tail:[[0,0],[3,-.2],[8,.35],[12,-.08],[17,0]]
-};
-RIGS.walker.amp.entry={body:.16,head:.12,crown:.10,left:.18,right:.18,legA:.15,legB:.15};
-RIGS.raider.amp.entry={body:.13,head:.10,crown:.12,wing:.30,legA:.15,legB:.15};
-RIGS.armored.amp.entry={body:.12,head:.10,shell:.12,legA:.12,legB:.12};
-RIGS.disruptor.amp.entry={body:.10,head:.10,crown:.12,left:.20,right:.20,tail:.22};
-RIGS.siege.amp.entry={body:.12,head:.10,jaw:.10,shell:.10,legA:.10,legB:.10,right:.08};
-const ALIASES="""
-    )
-    once(
         "walker foot plant distance calibration",
         "twoLeg('walker','L',[.36,.70],[.31,.835],[.24,.945],0,38,16,1);",
         "twoLeg('walker','L',[.36,.70],[.31,.835],[.24,.945],0,19.1,13,1);"
@@ -702,11 +667,6 @@ const ALIASES="""
         "accelerate root motion into stride",
         "const movementFactor=e.rooted>0||e.hitStun>0||e.hitStop>0?0:slowFactor;",
         "const entryProgress=clamp((e.entryTime||0)/Math.max(.01,e.entryDuration||.75),0,1);const entryAcceleration=.18+.82*(entryProgress*entryProgress*(3-2*entryProgress));\n   const movementFactor=e.rooted>0||e.hitStun>0||e.hitStop>0?0:slowFactor*entryAcceleration;"
-    )
-    once(
-        "play entry pose before locomotion loop",
-        "else if(!e.stopped&&e.type!=='disruptor'&&e.rooted<=0){enemyClip='walk';enemyClipTime=((e.walk/(Math.PI*2))%1);}",
-        "else if((e.entryTime||0)<(e.entryDuration||.75)&&!e.stopped){enemyClip='entry';enemyClipTime=Math.min(.75,e.entryTime||0);}\n  else if(!e.stopped&&e.type!=='disruptor'&&e.rooted<=0){enemyClip='walk';enemyClipTime=((e.walk/(Math.PI*2))%1);}"
     )
     once(
         "distinct surface footsteps on gait contacts",
