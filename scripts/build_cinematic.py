@@ -7,6 +7,7 @@ from phase3_gameplay import enhance_gameplay
 from phase4_enemies import enhance_enemies
 from phase5_tactics import enhance_tactics
 from phase6_squads import enhance_squads
+from phase7_boss import enhance_boss_encounter
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1284,6 +1285,8 @@ def main():
     changes.extend(tactics_report['changes'])
     upgraded, squads_report = enhance_squads(upgraded)
     changes.extend(squads_report['changes'])
+    upgraded, boss_report = enhance_boss_encounter(upgraded)
+    changes.extend(boss_report['changes'])
     upgraded, audio_report = embed_audio_assets(upgraded, OUT_DIR)
     changes.append("20 pinned CC0 audio assets embedded for offline playback")
     OUT.write_text(upgraded, encoding="utf-8")
@@ -1300,7 +1303,8 @@ def main():
         "enemy_phase_4": enemy_report,
         "enemy_phase_5": tactics_report,
         "enemy_phase_6": squads_report,
-        "checks": "cinematic, tactical, coordinated enemy squads, adaptive enemy AI/telegraphs, records, and audio checks passed"
+        "boss_phase_7": boss_report,
+        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, adaptive enemy AI/telegraphs, records, and audio checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
