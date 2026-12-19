@@ -101,11 +101,45 @@ loadGardenChallengeBook();
     )
 
     patch(
-        "count only combat losses of defenders toward the untouched-garden oath",
+        "classify voluntary shovel removal separately from combat death",
+        """function removeDefAt(lane,col){
+  const d=state.defenders.find(v=>!v.dead&&v.lane===lane&&v.col===col);
+  if(!d){message('در این خانه گیاهی برای برداشت نیست.');sfx('click');return false;}
+  const spec=DEFENDERS.find(x=>x.id===d.type),refund=Math.floor((spec?.cost||0)*.5);
+  state.dew+=refund;
+  destroyDef(d);
+  addParticles(d.x,d.y,'#d7c58b',15,.9);
+  addFloat(d.x,d.y-42,'+'+refund+' شبنم','#ffe5a2');
+  message('گیاه برداشته شد؛ نصف هزینه بازگشت.');
+  sfx('shovel');
+  return true;
+}""",
+        """function removeDefAt(lane,col){
+  const d=state.defenders.find(v=>!v.dead&&v.lane===lane&&v.col===col);
+  if(!d){message('در این خانه گیاهی برای برداشت نیست.');sfx('click');return false;}
+  const spec=DEFENDERS.find(x=>x.id===d.type),refund=Math.floor((spec?.cost||0)*.5);
+  state.dew+=refund;
+  destroyDef(d,'harvest');
+  addParticles(d.x,d.y,'#d7c58b',15,.9);
+  addFloat(d.x,d.y-42,'+'+refund+' شبنم','#ffe5a2');
+  message('گیاه برداشته شد؛ نصف هزینه بازگشت.');
+  sfx('shovel');
+  return true;
+}"""
+    )
+
+    patch(
+        "give defender death an explicit cause with combat as the safe default",
+        "function destroyDef(d){",
+        "function destroyDef(d,cause='combat'){"
+    )
+
+    patch(
+        "count combat deaths exactly once but exclude voluntary harvesting",
         """if(d.dead||d.dying>0)return;
  d.dead=true;d.dying=.75;d.attackAnim=0;d.attackKind=null;d.muzzleFlash=0;""",
         """if(d.dead||d.dying>0)return;
- state.destroyedDefenders=(state.destroyedDefenders||0)+1;
+ if(cause==='combat')state.destroyedDefenders=(state.destroyedDefenders||0)+1;
  d.dead=true;d.dying=.75;d.attackAnim=0;d.attackKind=null;d.muzzleFlash=0;"""
     )
 
@@ -182,7 +216,9 @@ loadGardenChallengeBook();
         "greenDefenseChallengeBookV1",
         "function recordGardenChallenges()",
         "function challengeBookSummary()",
-        "state.destroyedDefenders=(state.destroyedDefenders||0)+1",
+        "if(cause==='combat')state.destroyedDefenders=(state.destroyedDefenders||0)+1",
+        "function destroyDef(d,cause='combat'){",
+        "destroyDef(d,'harvest')",
         "state.gardenChallengesRecordedForRun=false",
         "recordStageVictory();recordGardenChallenges();",
         "دفتر سوگندهای باغ",
@@ -205,6 +241,7 @@ loadGardenChallengeBook();
         "progression": "repeatable clears advance bronze/silver/gold ranks at 1/3/5 completions; capped at 99 recorded clears",
         "persistence": "validated versioned localStorage profile with graceful fallback and one completion record per stage attempt",
         "balance": "honorary collection progress only; no gameplay stats, currencies, unlock gates, or enemy balance changes",
+        "loss-accounting": "combat deaths use the default destroyDef cause and increment once; voluntary shovel harvesting passes an explicit harvest cause and never counts toward the untouched-garden oath",
         "ui": "Garden Oath collection page reachable from stage selection, showing contract descriptions, clear counts, ranks, and progress",
         "changes": changes
     }
