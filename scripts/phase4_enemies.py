@@ -74,37 +74,23 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
  if(type==='disruptor')addImpact(x,y-16,'arcane',.72);
  if(type==='siege'){addImpact(x,y+14,'footstep-heavy',1.25);addImpact(x,y,'slam',.95);}
 }
-function damageEnemy(e,amount,kind='normal',pierce=0,impactData=null){
- if(e.dead||e.dying>0)return;
- const armor=ENEMIES[e.type].armor;
- const final=amount*(1-armor*(1-clamp(pierce,0,1)));
- e.hp-=final;e.hit=.24;e.recoil=.22;
- if(impactData){
-  const speed=Math.hypot(impactData.vx||0,impactData.vy||0);
-  e.hitStun=Math.max(e.hitStun||0,.145);
-  e.knockback=Math.max(e.knockback||0,clamp(speed*.22,68,185));
-  e.knockbackDir=(impactData.vx||1)>=0?1:-1;
-  e.impactAngle=Math.atan2(impactData.vy||0,impactData.vx||1);
-  if(e.type==='disruptor'&&e.telegraph>0){e.telegraph=0;e.stagger=Math.max(e.stagger||0,.24);}
-  if(e.type==='armored'&&(e.chargeWindup||0)>0){
-   e.chargeWindup=0;e.chargeCooldown=ENEMIES.armored.chargeCooldown;
-   addImpact(e.x,e.y-20,'charge-interrupt',.9);addFloat(e.x,e.y-48,'یورش قطع شد','#d8edff');
-  }
- }
- if(e.hp<=0){
-  e.hp=0;e.dying=.75;e.dead=true;e.chargeBurst=0;state.totalKills++;
-  enemyDeathBurst(e,kind);sfx(e.type==='siege'?'blast':'pop');
- }else{
-  addParticles(e.x,e.y-14,kind==='ember'?'#ffb26d':kind==='spore'?'#b5a1e2':'#f2e8c4',kind==='ember'?14:kind==='spore'?10:9,kind==='ember'?1.25:.85);
-  sfx('hit');
- }
-}"""
+"""
     patch(
-        "replace generic enemy death with class-specific physical burst effects",
-        "function damageEnemy(e,amount,kind='normal',pierce=0,impactData=null){\n if(e.dead||e.dying>0)return;const armor=ENEMIES[e.type].armor;const final=amount*(1-armor*(1-clamp(pierce,0,1)));\n e.hp-=final;e.hit=.24;e.recoil=.22;\n if(impactData){const speed=Math.hypot(impactData.vx||0,impactData.vy||0);e.hitStun=Math.max(e.hitStun||0,.145);e.knockback=Math.max(e.knockback||0,clamp(speed*.22,68,185));e.knockbackDir=(impactData.vx||1)>=0?1:-1;e.impactAngle=Math.atan2(impactData.vy||0,impactData.vx||1);if(e.type==='disruptor'&&e.telegraph>0){e.telegraph=0;e.stagger=Math.max(e.stagger||0,.24);}}\n addParticles(e.x,e.y-14,kind==='ember'?'#ffb26d':kind==='spore'?'#b5a1e2':'#f2e8c4',kind==='ember'?14:kind==='spore'?10:9,kind==='ember'?1.25:.85);\n if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;state.totalKills++;addParticles(e.x,e.y,'#bdc4a9',15,1.1);addParticles(e.x-8,e.y-9,kind==='ember'?'#ffbd78':'#95b889',8,.9);sfx('pop');}\n else sfx('hit');\n}",
-        death_code
+        "insert class-specific enemy death effect helper",
+        "function damageEnemy(e,amount,kind='normal',pierce=0,impactData=null){",
+        death_code + "function damageEnemy(e,amount,kind='normal',pierce=0,impactData=null){"
     )
     patch(
+        "interrupt armored charge on incoming hit",
+        "if(impactData){const speed=Math.hypot(impactData.vx||0,impactData.vy||0);e.hitStun=Math.max(e.hitStun||0,.145);e.knockback=Math.max(e.knockback||0,clamp(speed*.22,68,185));e.knockbackDir=(impactData.vx||1)>=0?1:-1;e.impactAngle=Math.atan2(impactData.vy||0,impactData.vx||1);if(e.type==='disruptor'&&e.telegraph>0){e.telegraph=0;e.stagger=Math.max(e.stagger||0,.24);}}",
+        "if(impactData){const speed=Math.hypot(impactData.vx||0,impactData.vy||0);e.hitStun=Math.max(e.hitStun||0,.145);e.knockback=Math.max(e.knockback||0,clamp(speed*.22,68,185));e.knockbackDir=(impactData.vx||1)>=0?1:-1;e.impactAngle=Math.atan2(impactData.vy||0,impactData.vx||1);if(e.type==='disruptor'&&e.telegraph>0){e.telegraph=0;e.stagger=Math.max(e.stagger||0,.24);}if(e.type==='armored'&&(e.chargeWindup||0)>0){e.chargeWindup=0;e.chargeCooldown=ENEMIES.armored.chargeCooldown;addImpact(e.x,e.y-20,'charge-interrupt',.9);addFloat(e.x,e.y-48,'یورش قطع شد','#d8edff');}}"
+    )
+    patch(
+        "replace generic death particles with class-specific burst",
+        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;state.totalKills++;addParticles(e.x,e.y,'#bdc4a9',15,1.1);addParticles(e.x-8,e.y-9,kind==='ember'?'#ffbd78':'#95b889',8,.9);sfx('pop');}",
+        "if(e.hp<=0){e.hp=0;e.dying=.75;e.dead=true;e.chargeBurst=0;state.totalKills++;enemyDeathBurst(e,kind);sfx(e.type==='siege'?'blast':'pop');}"
+    )
+        patch(
         "make Hushcap prioritize tactical defenders",
         "const targetAhead=()=>state.defenders.filter(d=>!d.dead&&d.lane===e.lane&&d.x<e.x&&e.x-d.x<=spec.abilityRange).sort((a,b)=>b.x-a.x)[0];",
         """const targetAhead=()=>{
