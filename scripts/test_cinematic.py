@@ -25,7 +25,8 @@ def main():
             page.on("requestfailed", lambda req: failed_requests.append(req.url+" :: "+str(req.failure)))
             page.goto("http://127.0.0.1:8765/GREEN_DEFENSE_CINEMATIC_TEST.html?qa=1", wait_until="load", timeout=120000)
             page.wait_for_function("window.GreenDefenseRigs && window.__GREEN_DEFENSE_QA__", timeout=30000)
-            page.wait_for_timeout(2500)
+            page.wait_for_function("() => Object.values(window.GreenDefenseRigs.info().rigs).every(r => r.atlasBaked && r.atlasSize)", timeout=60000)
+            page.wait_for_timeout(1800)
 
             boot = page.evaluate("""() => {
               const c=document.querySelector('canvas'), q=window.__GREEN_DEFENSE_QA__;
@@ -84,8 +85,8 @@ def main():
             # Pause/resume correctness.
             pause = page.evaluate("""() => {
               const q=window.__GREEN_DEFENSE_QA__,s=q.state;
-              s.paused=true;const before=s.elapsed;q.step(.5);const during=s.elapsed;
-              s.paused=false;q.step(1/60);const after=s.elapsed;
+              s.paused=true;const before=s.elapsed;q.sim(.5);const during=s.elapsed;
+              s.paused=false;q.sim(1/60);const after=s.elapsed;
               return {before,during,after};
             }""")
             assert abs(pause["during"]-pause["before"]) < 1e-8, f"Simulation advanced while paused: {pause}"
