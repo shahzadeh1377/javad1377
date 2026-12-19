@@ -134,15 +134,17 @@ def enhance_enemies(html: str) -> tuple[str, dict]:
         """const slowFactor=e.slow>0?clamp(e.slowFactor||.55,.25,1):1;
    const nearbyPack=e.type==='walker'?state.enemies.filter(other=>other!==e&&!other.dead&&other.dying<=0&&!other.airborne&&other.type==='walker'&&other.lane===e.lane&&Math.abs(other.x-e.x)<=155).length:0;
    e.packCount=nearbyPack;e.packBoost=e.type==='walker'?1+Math.min(.18,nearbyPack*.06):1;
-   let desiredSpeed=spec.speed*slowFactor*(e.packBoost||1);
-   if(e.type==='armored'&&e.chargeBurst>0)desiredSpeed*=spec.chargeSpeed||1.62;
+   const entryProgress=clamp((e.entryTime||0)/Math.max(.01,e.entryDuration||.75),0,1);
+   const entryAcceleration=.18+.82*(entryProgress*entryProgress*(3-2*entryProgress));
+   let desiredSpeed=spec.speed*slowFactor*(e.packBoost||1)*entryAcceleration;
+   if(e.type==='armored'&&e.chargeBurst>0)desiredSpeed*=spec.chargeSpeed||3.4;
    if(e.rooted>0||e.hitStun>0||e.chargeWindup>0||e.knockback>3)desiredSpeed=0;
    const previousSpeed=e.moveSpeed||0;
    const accelRate=desiredSpeed>previousSpeed?(e.type==='siege'?1.9:e.type==='armored'?(e.chargeBurst>0?6.2:2.8):e.type==='raider'?3.4:3.8):(desiredSpeed===0?9.5:5.2);
    e.moveSpeed=previousSpeed+(desiredSpeed-previousSpeed)*(1-Math.exp(-accelRate*dt));
-   const movementFactor=desiredSpeed>0?1:0;
+   const movementFactor=e.moveSpeed>.15?clamp(e.moveSpeed/Math.max(1,spec.speed),0,1.8):0;
    if(e.knockback>3&&e.hitStun<=0){e.x+=(e.knockbackDir||1)*e.knockback*dt;}
-   else if(desiredSpeed>0&&e.moveSpeed>.15){
+   else if(e.moveSpeed>.15){
     const stride=spec.strideLength||22,travel=e.moveSpeed*dt;
     e.walk+=travel/stride*(Math.PI*2);
     e.x-=travel;
