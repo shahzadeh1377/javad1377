@@ -454,6 +454,107 @@ def main():
             results["three-phase-rootmaw-boss"] = rootmaw_boss
             page.screenshot(path=str(SCREENSHOTS/"rootmaw-boss-phase-7.png"), full_page=True)
 
+            # Phase 8: the Rootglass Sigil is a persistent first-clear milestone, not a stat bonus.
+            rootglass_reward = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              const clearProfile=()=>{
+                localStorage.removeItem("greenDefenseBossRelicV1");
+                s.bossRelicUnlocked=false;s.bossRelicNewThisRun=false;
+                s.bossDefeatedThisRun=false;s.bossRelicPersisted=false;
+              };
+              clearProfile();
+
+              // Defeat without killing the boss must never grant the relic.
+              q.resetStage(2);q.startStage();s.paused=false;
+              q.spawnBossForTest(2);
+              q.finishDefeat();
+              const defeatNoReward={
+                screen:s.screen,unlocked:s.bossRelicUnlocked,
+                persisted:s.bossRelicPersisted,stored:localStorage.getItem("greenDefenseBossRelicV1")
+              };
+
+              // An ordinary siege enemy is not the final authored boss.
+              clearProfile();
+              q.resetStage(2);q.startStage();s.paused=false;
+              q.spawnEnemy("siege",2);
+              const ordinary=s.enemies[s.enemies.length-1];
+              q.damageEnemy(ordinary,100000,"thorn",1);
+              const ordinaryNoReward={
+                isBoss:!!ordinary.isBoss,unlocked:s.bossRelicUnlocked,
+                stored:localStorage.getItem("greenDefenseBossRelicV1")
+              };
+
+              // The real boss death grants and persists exactly one sigil.
+              q.resetStage(2);q.startStage();s.paused=false;
+              const boss=q.spawnBossForTest(2),killsBefore=s.totalKills;
+              q.damageEnemy(boss,100000,"thorn",1);
+              const firstProfile=JSON.parse(localStorage.getItem("greenDefenseBossRelicV1")||"null");
+              const firstClear={
+                isBoss:!!boss.isBoss,dead:!!boss.dead,
+                unlocked:s.bossRelicUnlocked,newThisRun:s.bossRelicNewThisRun,
+                defeatedThisRun:s.bossDefeatedThisRun,persisted:s.bossRelicPersisted,
+                profile:firstProfile,killsDelta:s.totalKills-killsBefore
+              };
+
+              // Re-hitting the same dead actor cannot issue another award.
+              q.damageEnemy(boss,100000,"thorn",1);
+              const duplicateHit={
+                killsDelta:s.totalKills-killsBefore,
+                unlocked:s.bossRelicUnlocked,newThisRun:s.bossRelicNewThisRun,
+                stored:JSON.parse(localStorage.getItem("greenDefenseBossRelicV1")||"null")
+              };
+              q.finishStage();
+              const firstVictoryScreen={screen:s.screen,bossDefeated:s.bossDefeatedThisRun,newThisRun:s.bossRelicNewThisRun};
+              return {defeatNoReward,ordinaryNoReward,firstClear,duplicateHit,firstVictoryScreen};
+            }""")
+            assert not rootglass_reward["defeatNoReward"]["unlocked"] and rootglass_reward["defeatNoReward"]["stored"] is None, f"Defeat without a boss kill incorrectly granted the sigil: {rootglass_reward}"
+            assert rootglass_reward["ordinaryNoReward"]["isBoss"] is False and not rootglass_reward["ordinaryNoReward"]["unlocked"] and rootglass_reward["ordinaryNoReward"]["stored"] is None, f"An ordinary Rootmaw incorrectly granted the sigil: {rootglass_reward}"
+            assert rootglass_reward["firstClear"]["isBoss"] and rootglass_reward["firstClear"]["dead"] and rootglass_reward["firstClear"]["unlocked"] and rootglass_reward["firstClear"]["newThisRun"] and rootglass_reward["firstClear"]["defeatedThisRun"] and rootglass_reward["firstClear"]["persisted"], f"First final-boss clear did not persist the Rootglass Sigil: {rootglass_reward}"
+            assert rootglass_reward["firstClear"]["profile"] == {"version":1,"unlocked":True,"boss":"ancient-rootmaw"} and rootglass_reward["firstClear"]["killsDelta"] == 1, f"Saved sigil profile schema or boss-death accounting is wrong: {rootglass_reward}"
+            assert rootglass_reward["duplicateHit"]["killsDelta"] == 1 and rootglass_reward["duplicateHit"]["newThisRun"] and rootglass_reward["duplicateHit"]["stored"] == rootglass_reward["firstClear"]["profile"], f"Repeated damage duplicated or mutated the first-clear reward: {rootglass_reward}"
+            assert rootglass_reward["firstVictoryScreen"]["screen"] == "victory" and rootglass_reward["firstVictoryScreen"]["bossDefeated"] and rootglass_reward["firstVictoryScreen"]["newThisRun"], f"Victory flow did not retain the first-clear reward state: {rootglass_reward}"
+            results["rootglass-sigil-first-clear"] = rootglass_reward
+            page.wait_for_timeout(180)
+            page.screenshot(path=str(SCREENSHOTS/"rootglass-sigil-first-clear.png"), full_page=True)
+
+            # The profile must survive a full document reload, then remain owned on replay.
+            page.reload(wait_until="load", timeout=120000)
+            page.wait_for_function("window.__GREEN_DEFENSE_QA__", timeout=30000)
+            reloaded_sigil = page.evaluate("""() => {
+              const s=window.__GREEN_DEFENSE_QA__.state;
+              return {
+                unlocked:s.bossRelicUnlocked,persisted:s.bossRelicPersisted,
+                newThisRun:s.bossRelicNewThisRun,defeatedThisRun:s.bossDefeatedThisRun,
+                profile:JSON.parse(localStorage.getItem("greenDefenseBossRelicV1")||"null")
+              };
+            }""")
+            assert reloaded_sigil["unlocked"] and reloaded_sigil["persisted"] and not reloaded_sigil["newThisRun"] and not reloaded_sigil["defeatedThisRun"], f"Rootglass Sigil did not reload as a saved profile unlock with clean run flags: {reloaded_sigil}"
+            assert reloaded_sigil["profile"] == rootglass_reward["firstClear"]["profile"], f"Reload changed the saved Rootglass Sigil profile: {reloaded_sigil}"
+            page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen='stages'")
+            page.wait_for_timeout(160)
+            page.screenshot(path=str(SCREENSHOTS/"rootglass-sigil-collection.png"), full_page=True)
+
+            replay_sigil = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              q.resetStage(2);q.startStage();s.paused=false;
+              const boss=q.spawnBossForTest(2);
+              q.damageEnemy(boss,100000,"thorn",1);
+              const replay={
+                isBoss:!!boss.isBoss,unlocked:s.bossRelicUnlocked,
+                newThisRun:s.bossRelicNewThisRun,defeatedThisRun:s.bossDefeatedThisRun,
+                persisted:s.bossRelicPersisted,
+                profile:JSON.parse(localStorage.getItem("greenDefenseBossRelicV1")||"null")
+              };
+              q.finishStage();
+              replay.screen=s.screen;
+              return replay;
+            }""")
+            assert replay_sigil["isBoss"] and replay_sigil["unlocked"] and replay_sigil["defeatedThisRun"] and replay_sigil["persisted"] and not replay_sigil["newThisRun"], f"Replay incorrectly re-awarded the one-time sigil or lost the profile unlock: {replay_sigil}"
+            assert replay_sigil["profile"] == reloaded_sigil["profile"] and replay_sigil["screen"] == "victory", f"Replay mutated the owned sigil or failed the victory flow: {replay_sigil}"
+            results["rootglass-sigil-reload-and-replay"] = {"reloaded":reloaded_sigil,"replay":replay_sigil}
+            page.wait_for_timeout(140)
+            page.screenshot(path=str(SCREENSHOTS/"rootglass-sigil-replay.png"), full_page=True)
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
