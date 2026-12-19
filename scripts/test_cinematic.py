@@ -48,6 +48,67 @@ def main():
             page.screenshot(path=str(SCREENSHOTS/"desktop-title.png"), full_page=True)
             results["boot"] = boot
 
+            enemy_behavior = page.evaluate("""() => {
+                const q = window.__GREEN_DEFENSE_QA__;
+                const gd = window.GreenDefense;
+                q.resetStage(0);
+                q.startStage();
+                q.state.testMode = true;
+                const soloId = q.spawnEnemy("walker",0);
+                const packAId = q.spawnEnemy("walker",1);
+                const packBId = q.spawnEnemy("walker",1);
+                const findEnemy = id => q.state.enemies.find(e => e.id === id);
+                const solo=findEnemy(soloId),packA=findEnemy(packAId),packB=findEnemy(packBId);
+                solo.x=1000;packA.x=1000;packB.x=1120;
+                q.step(.4);
+                const movement={soloSpeed:solo.moveSpeed,packSpeed:packA.moveSpeed,packCount:packA.packCount,packBoost:packA.packBoost,soloWalk:solo.walk,packWalk:packA.walk};
+
+                q.resetStage(0);
+                q.startStage();
+                q.placeDef("barkshield",2,1);
+                const armoredId=q.spawnEnemy("armored",2);
+                const armored=findEnemy(armoredId);
+                const shield=q.state.defenders[0];
+                armored.x=shield.x+205;
+                armored.chargeCooldown=0;
+                q.step(1/60);
+                const chargeTelegraph=armored.chargeWindup;
+                for(let i=0;i<44;i++)q.step(1/60);
+                const chargeAfterWindup={windup:armored.chargeWindup,burst:armored.chargeBurst,moveSpeed:armored.moveSpeed};
+                const chargeStartX=armored.x;
+                for(let i=0;i<22;i++)q.step(1/60);
+                const chargeRun={distance:chargeStartX-armored.x,burst:armored.chargeBurst,moveSpeed:armored.moveSpeed};
+
+                q.resetStage(0);
+                q.startStage();
+                for(const [index,type] of ["walker","raider","armored","disruptor","siege"].entries()){
+                    const id=q.spawnEnemy(type,index);
+                    const e=findEnemy(id);
+                    q.damageEnemy(e,e.hp+5,"normal");
+                }
+                const fx=q.state.impacts.filter(i=>String(i.kind).startsWith("enemy-death-")).map(i=>i.kind).sort();
+
+                const waveCounts=gd.getStageWaves().map(stage=>stage.waves.map(w=>w.length));
+                q.resetStage(2);
+                q.startStage();
+                q.state.wave=3;q.state.prepTimer=0;q.state.intermission=0;q.state.waveTime=3.99;q.state.waveSpawn=0;
+                const forecast=q.getThreatForecast();
+                q.step(1/60);
+                const simultaneous=q.state.enemies.map(e=>({type:e.type,lane:e.lane,entryLane:e.entryLane,x:e.x}));
+                return {movement,chargeTelegraph,chargeAfterWindup,chargeRun,fx,waveCounts,forecast,simultaneous};
+            }""")
+            assert enemy_behavior["movement"]["packCount"] >= 1 and enemy_behavior["movement"]["packBoost"] > 1, f"Walker pack behavior did not engage: {enemy_behavior}"
+            assert enemy_behavior["movement"]["packSpeed"] > enemy_behavior["movement"]["soloSpeed"]*1.03, f"Pack momentum did not raise movement speed: {enemy_behavior}"
+            assert enemy_behavior["chargeTelegraph"] > .6, f"Armored charge did not telegraph: {enemy_behavior}"
+            assert enemy_behavior["chargeAfterWindup"]["burst"] > .5, f"Armored charge burst did not activate: {enemy_behavior}"
+            assert enemy_behavior["chargeRun"]["distance"] > 1.5, f"Armored charge did not produce visible forward motion: {enemy_behavior}"
+            assert set(enemy_behavior["fx"]) == {"enemy-death-armored","enemy-death-disruptor","enemy-death-raider","enemy-death-siege","enemy-death-walker"}, f"Enemy-specific death effects missing: {enemy_behavior}"
+            assert enemy_behavior["waveCounts"] == [[1,4,6,11],[4,5,5,16],[4,5,6,20]], f"Authored enemy pressure schedule changed unexpectedly: {enemy_behavior['waveCounts']}"
+            assert enemy_behavior["forecast"]["groupSize"] == 3 and sorted(enemy_behavior["forecast"]["groupLanes"]) == [0,2,4], f"Simultaneous group forecast incorrect: {enemy_behavior}"
+            assert len(enemy_behavior["simultaneous"]) == 3 and {e["lane"] for e in enemy_behavior["simultaneous"]} == {0,2,4}, f"Wave director failed to spawn the three-enemy cross-lane burst in one simulation tick: {enemy_behavior}"
+            results["enemy-director-movement-and-effects"] = enemy_behavior
+            page.screenshot(path=str(SCREENSHOTS/"enemy-director-phase-4.png"), full_page=True)
+
             tactical = page.evaluate("""() => {
                 const q = window.__GREEN_DEFENSE_QA__;
                 q.resetStage(0);
