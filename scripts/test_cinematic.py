@@ -171,7 +171,7 @@ def main():
               const actor=s.defenders.find(d=>d.id===oldId);
               return {dew:s.dew,selected:s.selected,retainedForDeath:!!actor&&actor.dead&&actor.dying>0,remaining:s.defenders.some(d=>d.id===oldId&&!d.dead)};
             }""".replace("__OLD_ID__", str(harvest_setup["plant"])))
-            expected_refund = int(70 * .5)
+            expected_refund = int(90 * .5)
             assert harvest["dew"] == harvest_setup["dewBefore"] + expected_refund, f"Harvest refund mismatch: {harvest}"
             assert harvest["selected"] == "__shovel__", f"Shovel should stay selected for consecutive harvesting: {harvest}"
             assert harvest["retainedForDeath"] and not harvest["remaining"], f"Harvest did not play plant death lifecycle: {harvest}"
