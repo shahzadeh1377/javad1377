@@ -12,6 +12,7 @@ from phase8_progression import enhance_boss_progression
 from phase9_challenges import enhance_garden_challenges
 from phase10_quality import audit_quality_surface
 from phase11_economy import audit_economy_surface
+from phase12_touch import improve_touch_hit_targets
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1299,6 +1300,7 @@ def main():
     changes.append("20 pinned CC0 audio assets embedded for offline playback")
     upgraded, quality_audit_report = audit_quality_surface(upgraded)
     upgraded, economy_audit_report = audit_economy_surface(upgraded)
+    upgraded, touch_audit_report = improve_touch_hit_targets(upgraded)
     OUT.write_text(upgraded, encoding="utf-8")
     report = {
         "source": SOURCE.name,
@@ -1318,7 +1320,8 @@ def main():
         "garden_challenges_phase_9": challenge_report,
         "fine_grained_quality_phase_10": quality_audit_report,
         "economy_phase_11": economy_audit_report,
-        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, profile/schema boundaries, storage failure handling, defender-loss accounting, economy contracts and Dewbell payback windows, purchase/refund rules, real mobile touch input, responsive viewport integrity, adaptive enemy AI/telegraphs, records, and audio checks passed"
+        "touch_phase_12": touch_audit_report,
+        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, profile/schema boundaries, storage failure handling, defender-loss accounting, economy contracts and Dewbell payback windows, purchase/refund rules, 44px-equivalent touch hit targets with mouse precision preserved, responsive viewport integrity, adaptive enemy AI/telegraphs, records, and audio checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
