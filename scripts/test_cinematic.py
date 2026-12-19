@@ -150,6 +150,71 @@ def main():
             assert pause["after"] > pause["during"], f"Simulation did not resume: {pause}"
             results["pause-resume"] = pause
 
+            # Verify the actual shovel-card interaction, 50% refund, and plant death cleanup.
+            harvest_setup = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              q.resetStage(0);q.startStage();s.paused=false;
+              q.placeDef('thornlance',2,1);
+              return {dewBefore:s.dew,plant:s.defenders.find(d=>d.type==='thornlance')?.id};
+            }""")
+            assert harvest_setup["plant"] is not None, f"Could not place plant for harvest test: {harvest_setup}"
+            page.wait_for_timeout(120)
+            page.mouse.click(1044,99)  # visible shovel tool card
+            page.wait_for_timeout(80)
+            selected_tool = page.evaluate("window.__GREEN_DEFENSE_QA__.state.selected")
+            assert selected_tool == "__shovel__", f"Shovel card did not activate: {selected_tool}"
+            page.mouse.click(431.92,385.92)  # logical cell (lane 2, column 1)
+            page.wait_for_timeout(120)
+            harvest = page.evaluate("""() => {
+              const s=window.__GREEN_DEFENSE_QA__.state;
+              const oldId=__OLD_ID__;
+              const actor=s.defenders.find(d=>d.id===oldId);
+              return {dew:s.dew,selected:s.selected,retainedForDeath:!!actor&&actor.dead&&actor.dying>0,remaining:s.defenders.some(d=>d.id===oldId&&!d.dead)};
+            }""".replace("__OLD_ID__", str(harvest_setup["plant"])))
+            expected_refund = int(70 * .5)
+            assert harvest["dew"] == harvest_setup["dewBefore"] + expected_refund, f"Harvest refund mismatch: {harvest}"
+            assert harvest["selected"] == "__shovel__", f"Shovel should stay selected for consecutive harvesting: {harvest}"
+            assert harvest["retainedForDeath"] and not harvest["remaining"], f"Harvest did not play plant death lifecycle: {harvest}"
+            results["shovel-harvest-ui"] = {**harvest,"toolCardActivated":True,"refund":expected_refund}
+
+            # Test every enemy's multi-angle renderer with bank, hit, and attack poses.
+            enemy_views = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state;
+              q.resetStage(0);q.startStage();s.paused=false;
+              const types=Object.keys(q.ENEMIES),out=[];
+              for(let i=0;i<types.length;i++){
+                const type=types[i],lane=i%5;q.spawnEnemy(type,lane);
+                const e=s.enemies[s.enemies.length-1];
+                e.x=650+i*4;e.y=250+i*48;e.vx=-40;e.vy=(i-2)*19;e.visualYaw=(i-2)*.16;
+                e.hit=.12;e.impactAngle=(i-2)*.32;e.attackAnim=.22;e.attackAnimMax=.5;
+                e.attackKind='contact';e.attackTargetId=9999;
+                q.drawEnemy(type,e.x,e.y,s.visualTime,1,e);
+                out.push({type,visualYaw:e.visualYaw,bank:e.flightBank||0});
+              }
+              return out;
+            }""")
+            assert len(enemy_views) == 5, f"Expected five enemy render profiles: {enemy_views}"
+            results["multi-angle-enemy-render"] = enemy_views
+            page.screenshot(path=str(SCREENSHOTS/"enemy-perspective-test.png"), full_page=True)
+
+            # Exercise the pause overlay and both routes back to the main menu.
+            page.mouse.click(975,24)  # pause
+            page.wait_for_timeout(100)
+            pause_ui = page.evaluate("({paused:window.__GREEN_DEFENSE_QA__.state.paused,screen:window.__GREEN_DEFENSE_QA__.state.screen})")
+            assert pause_ui["paused"] and pause_ui["screen"] == "game", f"Pause control failed: {pause_ui}"
+            page.mouse.click(640,468)  # pause overlay: return to main menu
+            page.wait_for_timeout(100)
+            menu_ui = page.evaluate("({paused:window.__GREEN_DEFENSE_QA__.state.paused,screen:window.__GREEN_DEFENSE_QA__.state.screen})")
+            assert not menu_ui["paused"] and menu_ui["screen"] == "menu", f"Pause menu return failed: {menu_ui}"
+            q_sound = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__;q.audioInit();
+              ['blast','shovel','enemySpawn','enemyDeath','heavyStep','win'].forEach(q.sfx);
+              return {audioCreated:!!q.state.audio,sfxEnabled:q.state.sfxOn};
+            }""")
+            assert q_sound["audioCreated"], f"WebAudio context did not initialize: {q_sound}"
+            results["pause-menu-and-sound"] = {"pause":pause_ui,"mainMenu":menu_ui,"audio":q_sound}
+            page.screenshot(path=str(SCREENSHOTS/"main-menu-after-pause.png"), full_page=True)
+
             # Render at common desktop and portrait-mobile viewports; ensure no JS errors and no blank canvas.
             for name, viewport in [
                 ("desktop-1080p", {"width":1920,"height":1080}),
