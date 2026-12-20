@@ -18,10 +18,10 @@ def add_stage3_strategy_guide(html: str) -> tuple[str, dict]:
  producerCount:1,
  collectionIntervalSeconds:15,
  lines:[
-  'چینش آزموده؛ یک ندای شبنم (۳۳۰ شبنم)',
-  'شروع: خزه‌بان مسیر۱؛ نیزه‌خار مسیر۲ و۳',
-  'ندای شبنم مسیر۳؛ خرید بعدی (~۷۵ث): نیزه‌خار مسیر۴',
-  'برداشت هر۱۵ث؛ نتیجهٔ آزمون: پیروزی با۲ قلب و۱ نشت'
+  'راهبرد آزموده: یک ندای شبنم، ۳۳۰ شبنم',
+  'آغاز: خزه‌بان۱، نیزه‌خار۲و۳، شبنم۳',
+  'خرید بعدی (~۷۵ث): نیزه‌خار۴؛ برداشت۱۵ث',
+  'آزمون: پیروزی با۲ قلب و۱ نشت'
  ],
  opening:[
   {type:'dewbell',lane:2,col:0},
@@ -57,18 +57,23 @@ function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATE
         declaration + "function drawStages(){",
     )
 
-    old = """  text(STAGES[i].name,x+135,438,11,unlocked?'#3e634d':'#77786e','700','center');text(desc[i],x+135,461,11,unlocked?'#4c6950':'#77786e','600','center');
-  const b=button(x+50,482,170,38,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);"""
+    old = """  text(STAGES[i].name,x+135,438,11,unlocked?'#3e634d':'#77786e','700','center');
+  text(desc[i],x+135,455,11,unlocked?'#4c6950':'#77786e','600','center');
+  const record=state.stageRecords?.[String(i)];
+  text(record?'بهترین: '+record.bestLives+' قلب • '+Math.ceil(record.bestTime)+' ثانیه • '+record.wins+' پیروزی':'هنوز رکوردی ثبت نشده',x+135,478,9,unlocked?'#526e55':'#77786e','700','center');
+  const b=button(x+50,492,170,34,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);"""
     new = """  text(STAGES[i].name,x+135,438,11,unlocked?'#3e634d':'#77786e','700','center');
   if(i===2){
    const guide=getStage3StrategyGuide();
    for(let lineIndex=0;lineIndex<guide.lines.length;lineIndex++){
-    text(guide.lines[lineIndex],x+135,455+lineIndex*12,8.5,unlocked?'#405d46':'#77786e',lineIndex===0?'800':'600','center');
+    text(guide.lines[lineIndex],x+135,454+lineIndex*11,8.1,unlocked?'#405d46':'#77786e',lineIndex===0?'800':'600','center');
    }
-   const b=button(x+50,501,170,30,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
+   const b=button(x+50,500,170,30,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
   }else{
-   text(desc[i],x+135,461,11,unlocked?'#4c6950':'#77786e','600','center');
-   const b=button(x+50,482,170,38,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
+   text(desc[i],x+135,455,11,unlocked?'#4c6950':'#77786e','600','center');
+   const record=state.stageRecords?.[String(i)];
+   text(record?'بهترین: '+record.bestLives+' قلب • '+Math.ceil(record.bestTime)+' ثانیه • '+record.wins+' پیروزی':'هنوز رکوردی ثبت نشده',x+135,478,9,unlocked?'#526e55':'#77786e','700','center');
+   const b=button(x+50,492,170,34,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
   }"""
     upgraded = replace_once(upgraded, "render Stage 3 tested strategy card", old, new)
 
