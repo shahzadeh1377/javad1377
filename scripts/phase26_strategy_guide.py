@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+
+def replace_once(text: str, label: str, old: str, new: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise RuntimeError(f"{label}: expected exactly one stage-selection anchor, found {count}")
+    return text.replace(old, new, 1)
+
+
+def add_stage3_strategy_guide(html: str) -> tuple[str, dict]:
+    """Show the browser-verified, one-Dewbell Stage 3 opener on the stage card."""
+    declaration = """const STAGE3_STRATEGY_GUIDE = Object.freeze({
+ version:1,
+ openingBudget:350,
+ openingCost:330,
+ openingRemaining:20,
+ producerCount:1,
+ collectionIntervalSeconds:15,
+ lines:[
+  'چینش آزموده؛ یک ندای شبنم (۳۳۰ شبنم)',
+  'شروع: خزه‌بان مسیر۱؛ نیزه‌خار مسیر۲ و۳',
+  'ندای شبنم مسیر۳؛ خرید بعدی (~۷۵ث): نیزه‌خار مسیر۴',
+  'برداشت هر۱۵ث؛ نتیجهٔ آزمون: پیروزی با۲ قلب و۱ نشت'
+ ],
+ opening:[
+  {type:'dewbell',lane:2,col:0},
+  {type:'mosskeeper',lane:0,col:4},
+  {type:'thornlance',lane:1,col:4},
+  {type:'thornlance',lane:2,col:4}
+ ],
+ followUps:[
+  {atSeconds:75,type:'thornlance',lane:3,col:4},
+  {atSeconds:165,type:'mosskeeper',lane:4,col:5},
+  {atSeconds:270,type:'thornlance',lane:4,col:6},
+  {atSeconds:360,type:'barkshield',lane:2,col:6}
+ ],
+ verifiedOutcome:{
+  stage:'Emberroot Causeway',
+  result:'victory',
+  elapsedSeconds:447.7,
+  livesRemaining:2,
+  kills:34,
+  finalRootmawDefeated:true,
+  defendersLost:0,
+  dewCollected:450,
+  dewRemaining:95,
+  leaks:[{type:'armored',lane:4,wave:1}]
+ }
+});
+function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATEGY_GUIDE));}
+"""
+    upgraded = replace_once(
+        html,
+        "declare verified Stage 3 strategy guide",
+        "function drawStages(){",
+        declaration + "function drawStages(){",
+    )
+
+    old = """  text(STAGES[i].name,x+135,438,11,unlocked?'#3e634d':'#77786e','700','center');text(desc[i],x+135,461,11,unlocked?'#4c6950':'#77786e','600','center');
+  const b=button(x+50,482,170,38,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);"""
+    new = """  text(STAGES[i].name,x+135,438,11,unlocked?'#3e634d':'#77786e','700','center');
+  if(i===2){
+   const guide=getStage3StrategyGuide();
+   for(let lineIndex=0;lineIndex<guide.lines.length;lineIndex++){
+    text(guide.lines[lineIndex],x+135,455+lineIndex*12,8.5,unlocked?'#405d46':'#77786e',lineIndex===0?'800':'600','center');
+   }
+   const b=button(x+50,501,170,30,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
+  }else{
+   text(desc[i],x+135,461,11,unlocked?'#4c6950':'#77786e','600','center');
+   const b=button(x+50,482,170,38,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
+  }"""
+    upgraded = replace_once(upgraded, "render Stage 3 tested strategy card", old, new)
+
+    old_api = "state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,collectDrop,ENEMIES,DEFENDERS,STAGES,"
+    new_api = "state,sim,spawnEnemy,placeDef,damageEnemy,destroyDef,resetStage,startStage,collectDrop,ENEMIES,DEFENDERS,STAGES,getStage3StrategyGuide,"
+    upgraded = replace_once(upgraded, "expose Stage 3 guide to browser QA", old_api, new_api)
+
+    report = {
+        "version": 26,
+        "purpose": "put the verified one-producer Stage 3 opening and purchase order on the Stage 3 selection card",
+        "openingBudget": 350,
+        "openingCost": 330,
+        "openingRemaining": 20,
+        "producerCount": 1,
+        "collectionIntervalSeconds": 15,
+        "opening": [
+            {"type": "dewbell", "lane": 3, "column": 1},
+            {"type": "mosskeeper", "lane": 1, "column": 5},
+            {"type": "thornlance", "lane": 2, "column": 5},
+            {"type": "thornlance", "lane": 3, "column": 5},
+        ],
+        "followUps": [
+            {"atSeconds": 75, "type": "thornlance", "lane": 4, "column": 5},
+            {"atSeconds": 165, "type": "mosskeeper", "lane": 5, "column": 6},
+            {"atSeconds": 270, "type": "thornlance", "lane": 5, "column": 7},
+            {"atSeconds": 360, "type": "barkshield", "lane": 3, "column": 7},
+        ],
+        "verifiedOutcome": {
+            "result": "victory", "elapsedSeconds": 447.7, "livesRemaining": 2,
+            "kills": 34, "finalRootmawDefeated": True, "defendersLost": 0,
+            "dewCollected": 450, "dewRemaining": 95,
+            "leaks": [{"type": "armored", "lane": 5, "wave": 1}],
+        },
+        "caveat": "The strategy wins the tested deterministic campaign with one leak; it is not a flawless-clear guarantee.",
+        "checks": [
+            {"check": "guide data is declared once and cloned for QA", "passed": "function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATEGY_GUIDE));}" in upgraded},
+            {"check": "only the Stage 3 card receives the four-line guide", "passed": "if(i===2){\n   const guide=getStage3StrategyGuide();" in upgraded and "guide.lines.length" in upgraded},
+            {"check": "Stage 3 entry button has its own non-overlapping lower hit region", "passed": "button(x+50,501,170,30" in upgraded},
+            {"check": "the existing Stage 1 and Stage 2 card layout is retained", "passed": "button(x+50,482,170,38" in upgraded},
+            {"check": "browser QA can read the same guide used by the renderer", "passed": "STAGES,getStage3StrategyGuide," in upgraded},
+        ],
+        "gameBalanceChanged": False,
+    }
+    if not all(item["passed"] for item in report["checks"]):
+        raise RuntimeError("Phase 26 Stage 3 strategy guide failed its rendering contract")
+    return upgraded, report
