@@ -18,10 +18,10 @@ def add_stage3_strategy_guide(html: str) -> tuple[str, dict]:
  producerCount:1,
  collectionIntervalSeconds:15,
  lines:[
-  'راهبرد آزموده: یک ندای شبنم، ۳۳۰ شبنم',
-  'آغاز: خزه‌بان۱، نیزه‌خار۲و۳، شبنم۳',
-  'خرید بعدی (~۷۵ث): نیزه‌خار۴؛ برداشت۱۵ث',
-  'آزمون: پیروزی با۲ قلب و۱ نشت'
+  'یک ندای شبنم؛ بودجهٔ شروع: ۳۳۰ شبنم',
+  'شروع: خزه‌بان۱، نیزه‌خار۲و۳، شبنم۳',
+  'خرید ~۷۵ث: نیزه‌خار۴؛ برداشت۱۵ث؛ ۱ نشت',
+  'آزمون: پیروزی با۲ قلب و کشتن باس'
  ],
  opening:[
   {type:'dewbell',lane:2,col:0},
@@ -60,20 +60,23 @@ function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATE
     old = """  text(STAGES[i].name,x+135,438,11,unlocked?'#3e634d':'#77786e','700','center');
   text(desc[i],x+135,455,11,unlocked?'#4c6950':'#77786e','600','center');
   const record=state.stageRecords?.[String(i)];
-  text(record?'بهترین: '+record.bestLives+' قلب • '+Math.ceil(record.bestTime)+' ثانیه • '+record.wins+' پیروزی':'هنوز رکوردی ثبت نشده',x+135,478,9,unlocked?'#526e55':'#77786e','700','center');
-  const b=button(x+50,492,170,34,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);"""
+  text(record?'بهترین: '+record.bestLives+' قلب • '+Math.ceil(record.bestTime)+' ثانیه • '+record.wins+' پیروزی':'هنوز رکوردی ثبت نشده',x+135,474,9,unlocked?'#526e55':'#77786e','700','center');
+  if(i===2&&state.bossRelicUnlocked)text('✦ نشان ریشه‌شیشه',x+135,490,9,'#fff2c4','900','center');
+  const b=button(x+50,500,170,27,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);"""
     new = """  text(STAGES[i].name,x+135,438,11,unlocked?'#3e634d':'#77786e','700','center');
   if(i===2){
-   const guide=getStage3StrategyGuide();
-   for(let lineIndex=0;lineIndex<guide.lines.length;lineIndex++){
-    text(guide.lines[lineIndex],x+135,454+lineIndex*11,8.1,unlocked?'#405d46':'#77786e',lineIndex===0?'800':'600','center');
+   const guide=getStage3StrategyGuide(),record=state.stageRecords?.['2'];
+   for(let lineIndex=0;lineIndex<3;lineIndex++){
+    text(guide.lines[lineIndex],x+135,454+lineIndex*10,7.8,unlocked?'#405d46':'#77786e',lineIndex===0?'800':'600','center');
    }
-   const b=button(x+50,500,170,30,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
+   text(record?'رکورد: '+record.bestLives+' قلب • '+Math.ceil(record.bestTime)+'ث':guide.lines[3],x+135,487,7.8,unlocked?'#526e55':'#77786e','700','center');
+   if(state.bossRelicUnlocked)text('✦',x+238,490,9,'#fff2c4','900','center');
+   const b=button(x+50,500,170,27,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
   }else{
    text(desc[i],x+135,455,11,unlocked?'#4c6950':'#77786e','600','center');
    const record=state.stageRecords?.[String(i)];
-   text(record?'بهترین: '+record.bestLives+' قلب • '+Math.ceil(record.bestTime)+' ثانیه • '+record.wins+' پیروزی':'هنوز رکوردی ثبت نشده',x+135,478,9,unlocked?'#526e55':'#77786e','700','center');
-   const b=button(x+50,492,170,34,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
+   text(record?'بهترین: '+record.bestLives+' قلب • '+Math.ceil(record.bestTime)+' ثانیه • '+record.wins+' پیروزی':'هنوز رکوردی ثبت نشده',x+135,474,9,unlocked?'#526e55':'#77786e','700','center');
+   const b=button(x+50,500,170,27,unlocked?'ورود به ناحیه':'قفل است',()=>{if(unlocked)resetStage(i);},!unlocked,unlocked);addHit(b.x,b.y,b.w,b.h,b.action);
   }"""
     upgraded = replace_once(upgraded, "render Stage 3 tested strategy card", old, new)
 
@@ -111,7 +114,7 @@ function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATE
         "checks": [
             {"check": "guide data is declared once and cloned for QA", "passed": "function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATEGY_GUIDE));}" in upgraded},
             {"check": "only the Stage 3 card receives the four-line guide", "passed": "if(i===2){\n   const guide=getStage3StrategyGuide();" in upgraded and "guide.lines.length" in upgraded},
-            {"check": "Stage 3 entry button has its own non-overlapping lower hit region", "passed": "button(x+50,500,170,30" in upgraded},
+            {"check": "Stage 3 entry button has its own non-overlapping lower hit region", "passed": "button(x+50,500,170,27" in upgraded},
             {"check": "the existing Stage 1 and Stage 2 card layout is retained", "passed": "button(x+50,482,170,38" in upgraded},
             {"check": "browser QA can read the same guide used by the renderer", "passed": "STAGES,getStage3StrategyGuide," in upgraded},
         ],
