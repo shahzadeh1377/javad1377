@@ -1797,6 +1797,76 @@ def main():
             assert all(v["collectedDropAges"] and max(x["age"] for x in v["collectedDropAges"])<18 for v in near_expiry_collection["results"]), f"One or more Dewlight drops reached expiry before manual collection: {near_expiry_collection}"
             results["phase-21-near-expiry-manual-collection"] = near_expiry_collection
 
+            # Phase 22: optimize the single-producer defense plan to reduce the known lane-4 armored leak.
+            one_producer_defense_matrix = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state,originalRandom=Math.random;
+              const definitions=[
+                {id:"shield-lane4-before-wave2",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:1,col:4},{id:"thornlance",lane:2,col:4}],
+                  queue:[{id:"barkshield",lane:4,col:7},{id:"thornlance",lane:3,col:4},{id:"mosskeeper",lane:4,col:5},{id:"thornlance",lane:4,col:6},{id:"barkshield",lane:2,col:6}]},
+                {id:"thorn-lane4-before-lane3",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:1,col:4},{id:"thornlance",lane:2,col:4}],
+                  queue:[{id:"thornlance",lane:4,col:6},{id:"thornlance",lane:3,col:4},{id:"mosskeeper",lane:4,col:5},{id:"barkshield",lane:2,col:6}]},
+                {id:"moss-lane4-asap",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:1,col:4},{id:"thornlance",lane:2,col:4}],
+                  queue:[{id:"mosskeeper",lane:4,col:5},{id:"thornlance",lane:3,col:4},{id:"thornlance",lane:4,col:6},{id:"barkshield",lane:2,col:6}]},
+                {id:"open-lane3-buy-lane2",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:1,col:4},{id:"thornlance",lane:3,col:4}],
+                  queue:[{id:"thornlance",lane:2,col:4},{id:"mosskeeper",lane:4,col:5},{id:"thornlance",lane:4,col:6},{id:"barkshield",lane:2,col:6}]},
+                {id:"open-lanes2-3-buy-lane1",
+                  opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:2,col:4},{id:"thornlance",lane:3,col:4}],
+                  queue:[{id:"thornlance",lane:1,col:4},{id:"mosskeeper",lane:4,col:5},{id:"thornlance",lane:4,col:6},{id:"barkshield",lane:2,col:6}]}
+              ];
+              const outcomes=[];
+              q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
+              try{
+                for(let variant=0;variant<definitions.length;variant++){
+                  const plan=definitions[variant];
+                  let seed=(0x22b00b5+variant*0x9e3779b9)>>>0;
+                  Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+                  q.resetStage(2);s.qaLeakEvents=[];q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
+                  const purchases=[],openingCost=plan.opening.reduce((sum,item)=>sum+q.DEFENDERS.find(d=>d.id===item.id).cost,0);
+                  const place=(item,kind)=>{
+                    const count=s.defenders.length,before=s.dew;
+                    q.placeDef(item.id,item.lane,item.col);
+                    if(s.defenders.length>count){purchases.push({kind,id:item.id,lane:item.lane,col:item.col,at:Math.round(s.elapsed*100)/100,cost:before-s.dew,remainingDew:s.dew});return true;}
+                    return false;
+                  };
+                  for(const item of plan.opening)if(!place(item,"opening"))throw new Error("Phase22 "+plan.id+" opening purchase failed: "+JSON.stringify({item,dew:s.dew,purchases}));
+                  let remaining=plan.queue.map(x=>({...x})),collected=0,collectedValue=0,maxEnemies=0,steps=0,nextCollectionAt=15;
+                  const collectionInterval=15,dt=1/30,maxSteps=Math.ceil(720/dt),expiredIds=new Set(),deathIds=new Set();
+                  for(;steps<maxSteps&&s.screen==="game";steps++){
+                    const priorDrops=s.drops.slice();q.step(dt);
+                    for(const drop of priorDrops)if(drop.dead&&drop.life<=0)expiredIds.add(drop.id);
+                    if(s.elapsed+1e-8>=nextCollectionAt){
+                      for(const drop of s.drops.slice())if(!drop.dead){q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                      while(nextCollectionAt<=s.elapsed+1e-8)nextCollectionAt+=collectionInterval;
+                    }
+                    for(const defender of s.defenders)if(defender.dead&&!deathIds.has(defender.id))deathIds.add(defender.id);
+                    for(let i=0;i<remaining.length;){
+                      const item=remaining[i],spec=q.DEFENDERS.find(x=>x.id===item.id),occupied=s.defenders.some(d=>!d.dead&&d.lane===item.lane&&d.col===item.col);
+                      if(spec&&s.dew>=spec.cost&&!occupied&&place(item,"earned")){remaining.splice(i,1);continue;}
+                      i++;
+                    }
+                    maxEnemies=Math.max(maxEnemies,s.enemies.filter(e=>!e.dead&&e.dying<=0).length);
+                  }
+                  outcomes.push({
+                    strategy:plan.id,openingCost,openingRemaining:350-openingCost,
+                    screen:s.screen,victory:s.screen==="victory",defeat:s.screen==="defeat",timedOut:s.screen==="game",
+                    elapsed:Math.round(s.elapsed*100)/100,wave:s.wave+1,waveTime:Math.round(s.waveTime*100)/100,
+                    lives:s.lives,leaks:3-s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
+                    defendersRemaining:s.defenders.filter(d=>!d.dead).length,destroyedDefenders:s.destroyedDefenders||0,defenderDeaths:deathIds.size,
+                    maxEnemies,dewRemaining:s.dew,dropsCollected:collected,dewCollected:collectedValue,expiredDrops:expiredIds.size,
+                    exactLeakEvents:s.qaLeakEvents||[],purchases,producerCount:purchases.filter(p=>p.id==="dewbell").length,
+                    unbuiltOrders:remaining
+                  });
+                }
+              }finally{Math.random=originalRandom;}
+              return {collectionInterval:15,variants:outcomes};
+            }""")
+            assert len(one_producer_defense_matrix["variants"])==5 and all(v["producerCount"]==1 and v["openingCost"]==330 and v["expiredDrops"]==0 and len(v["exactLeakEvents"])==v["leaks"] for v in one_producer_defense_matrix["variants"]), f"Phase22 defense variants violated the single-producer or leak instrumentation invariants: {one_producer_defense_matrix}"
+            results["phase-22-one-producer-defense-matrix"] = one_producer_defense_matrix
+
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
             if failed_requests:
