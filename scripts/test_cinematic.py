@@ -1732,6 +1732,70 @@ def main():
             assert all(v["victory"] and v["bossDefeated"] and v["lives"]>=1 and v["destroyedDefenders"]==0 for v in one_producer_robustness["results"]), f"The proven one-producer build was not robust across deterministic seeds and 15/17-second collection cadences: {one_producer_robustness}"
             results["phase-20-one-producer-winning-build-robustness"] = one_producer_robustness
 
+            # Phase 21: push manual Dewlight pickup to within 0.02s of the authored 18-second lifetime.
+            near_expiry_collection = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state,originalRandom=Math.random;
+              const seeds=[0x21b00b5,0x71a5eed,0x4c0ffee],interval=17.98;
+              const opening=[
+                {id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},
+                {id:"thornlance",lane:1,col:4},{id:"thornlance",lane:2,col:4}
+              ];
+              const queue=[
+                {id:"thornlance",lane:3,col:4},{id:"mosskeeper",lane:4,col:5},
+                {id:"thornlance",lane:4,col:6},{id:"barkshield",lane:2,col:6},
+                {id:"embercup",lane:1,col:6},{id:"bloomweaver",lane:2,col:7}
+              ];
+              const outcomes=[];
+              q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
+              try{
+                for(const initialSeed of seeds){
+                  let seed=initialSeed>>>0;
+                  Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+                  q.resetStage(2);s.qaLeakEvents=[];q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
+                  const purchases=[],openingCost=opening.reduce((sum,item)=>sum+q.DEFENDERS.find(d=>d.id===item.id).cost,0);
+                  const place=(item,kind)=>{
+                    const count=s.defenders.length,before=s.dew;
+                    q.placeDef(item.id,item.lane,item.col);
+                    if(s.defenders.length>count){purchases.push({kind,id:item.id,lane:item.lane,col:item.col,at:Math.round(s.elapsed*100)/100,cost:before-s.dew,remainingDew:s.dew});return true;}
+                    return false;
+                  };
+                  for(const item of opening)if(!place(item,"opening"))throw new Error("Phase21 winning opening failed: "+JSON.stringify({item,dew:s.dew}));
+                  let remaining=queue.map(x=>({...x})),collected=0,collectedValue=0,steps=0,nextCollectionAt=interval;
+                  const dt=1/30,maxSteps=Math.ceil(720/dt),expired=[],maxObservedDropAge=0,dropAges=[];
+                  for(;steps<maxSteps&&s.screen==="game";steps++){
+                    const priorDrops=s.drops.slice();q.step(dt);
+                    for(const drop of priorDrops){
+                      if(drop.dead&&drop.life<=0)expired.push(drop.id);
+                      if(drop.dead&&drop.value){const age=18-drop.life;maxObservedDropAge=Math.max(maxObservedDropAge,age);}
+                    }
+                    if(s.elapsed+1e-8>=nextCollectionAt){
+                      for(const drop of s.drops.slice()){
+                        if(!drop.dead){const age=18-drop.life;dropAges.push({age:Math.round(age*1000)/1000,life:Math.round(drop.life*1000)/1000,at:Math.round(s.elapsed*1000)/1000});q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                      }
+                      while(nextCollectionAt<=s.elapsed+1e-8)nextCollectionAt+=interval;
+                    }
+                    for(let i=0;i<remaining.length;){
+                      const item=remaining[i],spec=q.DEFENDERS.find(x=>x.id===item.id),occupied=s.defenders.some(d=>!d.dead&&d.lane===item.lane&&d.col===item.col);
+                      if(spec&&s.dew>=spec.cost&&!occupied&&place(item,"earned")){remaining.splice(i,1);continue;}
+                      i++;
+                    }
+                  }
+                  outcomes.push({
+                    seed:initialSeed,collectionInterval:interval,openingCost,screen:s.screen,victory:s.screen==="victory",
+                    elapsed:Math.round(s.elapsed*100)/100,lives:s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
+                    destroyedDefenders:s.destroyedDefenders||0,dewRemaining:s.dew,dewCollected:collectedValue,dropsCollected:collected,
+                    expiredDrops:expired.length,expiredIds:expired,maxObservedDropAge:Math.round(maxObservedDropAge*1000)/1000,
+                    collectedDropAges:dropAges,exactLeakEvents:s.qaLeakEvents||[],purchases
+                  });
+                }
+              }finally{Math.random=originalRandom;}
+              return {dropLifetimeSeconds:18,collectionIntervalSeconds:interval,slackSeconds:18-interval,seeds,results:outcomes};
+            }""")
+            assert near_expiry_collection["slackSeconds"]>0 and near_expiry_collection["slackSeconds"]<0.021, f"Phase21 collection cadence was not within 0.02 seconds of the drop lifetime: {near_expiry_collection}"
+            assert len(near_expiry_collection["results"])==3 and all(v["openingCost"]==330 and v["victory"] and v["bossDefeated"] and v["lives"]>=1 and v["destroyedDefenders"]==0 and v["expiredDrops"]==0 for v in near_expiry_collection["results"]), f"Winning one-producer build failed under near-expiry collection timing: {near_expiry_collection}"
+            assert all(v["collectedDropAges"] and max(x["age"] for x in v["collectedDropAges"])<18 for v in near_expiry_collection["results"]), f"One or more Dewlight drops reached expiry before manual collection: {near_expiry_collection}"
+            results["phase-21-near-expiry-manual-collection"] = near_expiry_collection
+
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
             if failed_requests:
