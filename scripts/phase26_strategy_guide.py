@@ -111,7 +111,7 @@ function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATE
         "checks": [
             {"check": "guide data is declared once and cloned for QA", "passed": "function getStage3StrategyGuide(){return JSON.parse(JSON.stringify(STAGE3_STRATEGY_GUIDE));}" in upgraded},
             {"check": "only the Stage 3 card receives the four-line guide", "passed": "if(i===2){\n   const guide=getStage3StrategyGuide();" in upgraded and "guide.lines.length" in upgraded},
-            {"check": "Stage 3 entry button has its own non-overlapping lower hit region", "passed": "button(x+50,501,170,30" in upgraded},
+            {"check": "Stage 3 entry button has its own non-overlapping lower hit region", "passed": "button(x+50,500,170,30" in upgraded},
             {"check": "the existing Stage 1 and Stage 2 card layout is retained", "passed": "button(x+50,482,170,38" in upgraded},
             {"check": "browser QA can read the same guide used by the renderer", "passed": "STAGES,getStage3StrategyGuide," in upgraded},
         ],
