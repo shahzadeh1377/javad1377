@@ -1660,6 +1660,78 @@ def main():
             assert len(one_producer_build_order["variants"])==4 and all(v["producerCount"]==1 and v["openingCost"]==330 and v["expiredDrops"]==0 and len(v["exactLeakEvents"])==v["leaks"] for v in one_producer_build_order["variants"]), f"Phase19 build-order variants did not preserve the one-producer, 330-Dewlight and exact-leak invariants: {one_producer_build_order}"
             results["phase-19-one-producer-build-order-matrix"] = one_producer_build_order
 
+            # Phase 20: repeat the proven single-producer winning build across multiple seeds and pickup cadences.
+            one_producer_robustness = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,s=q.state,originalRandom=Math.random;
+              const seeds=[0x20b00b5,0x71a5eed,0x4c0ffee];
+              const intervals=[15,17];
+              const opening=[
+                {id:"dewbell",lane:2,col:0},
+                {id:"mosskeeper",lane:0,col:4},
+                {id:"thornlance",lane:1,col:4},
+                {id:"thornlance",lane:2,col:4}
+              ];
+              const queue=[
+                {id:"thornlance",lane:3,col:4},
+                {id:"mosskeeper",lane:4,col:5},
+                {id:"thornlance",lane:4,col:6},
+                {id:"barkshield",lane:2,col:6},
+                {id:"embercup",lane:1,col:6},
+                {id:"bloomweaver",lane:2,col:7}
+              ];
+              const outcomes=[];
+              q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
+              try{
+                for(let seedIndex=0;seedIndex<seeds.length;seedIndex++){
+                  for(const interval of intervals){
+                    let seed=seeds[seedIndex]>>>0;
+                    Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+                    q.resetStage(2);s.qaLeakEvents=[];q.startStage();s.paused=false;s.speed=1;s.tutorial=false;
+                    const purchases=[],openingCost=opening.reduce((sum,item)=>sum+q.DEFENDERS.find(d=>d.id===item.id).cost,0);
+                    const place=(item,kind)=>{
+                      const count=s.defenders.length,before=s.dew;
+                      q.placeDef(item.id,item.lane,item.col);
+                      if(s.defenders.length>count){purchases.push({kind,id:item.id,lane:item.lane,col:item.col,at:Math.round(s.elapsed*100)/100,cost:before-s.dew,remainingDew:s.dew});return true;}
+                      return false;
+                    };
+                    for(const item of opening)if(!place(item,"opening"))throw new Error("Phase20 proven opening purchase failed: "+JSON.stringify({item,dew:s.dew,purchases}));
+                    let remaining=queue.map(x=>({...x})),collected=0,collectedValue=0,maxEnemies=0,steps=0,nextCollectionAt=interval;
+                    const dt=1/30,maxSeconds=720,maxSteps=Math.ceil(maxSeconds/dt),expiredIds=new Set(),deathIds=new Set();
+                    for(;steps<maxSteps&&s.screen==="game";steps++){
+                      const priorDrops=s.drops.slice();q.step(dt);
+                      for(const drop of priorDrops)if(drop.dead&&drop.life<=0)expiredIds.add(drop.id);
+                      if(s.elapsed+1e-8>=nextCollectionAt){
+                        for(const drop of s.drops.slice())if(!drop.dead){q.collectDrop(drop);collected++;collectedValue+=drop.value||25;}
+                        while(nextCollectionAt<=s.elapsed+1e-8)nextCollectionAt+=interval;
+                      }
+                      for(const defender of s.defenders)if(defender.dead&&!deathIds.has(defender.id))deathIds.add(defender.id);
+                      for(let i=0;i<remaining.length;){
+                        const item=remaining[i],spec=q.DEFENDERS.find(x=>x.id===item.id),occupied=s.defenders.some(d=>!d.dead&&d.lane===item.lane&&d.col===item.col);
+                        if(spec&&s.dew>=spec.cost&&!occupied&&place(item,"earned")){remaining.splice(i,1);continue;}
+                        i++;
+                      }
+                      maxEnemies=Math.max(maxEnemies,s.enemies.filter(e=>!e.dead&&e.dying<=0).length);
+                    }
+                    outcomes.push({
+                      seed:seeds[seedIndex],collectionInterval:interval,openingCost,openingRemaining:350-openingCost,
+                      screen:s.screen,victory:s.screen==="victory",defeat:s.screen==="defeat",timedOut:s.screen==="game",
+                      elapsed:Math.round(s.elapsed*100)/100,wave:s.wave+1,waveTime:Math.round(s.waveTime*100)/100,
+                      lives:s.lives,leaks:3-s.lives,kills:s.totalKills,bossDefeated:!!s.bossDefeatedThisRun,
+                      defendersRemaining:s.defenders.filter(d=>!d.dead).length,destroyedDefenders:s.destroyedDefenders||0,defenderDeaths:deathIds.size,
+                      maxEnemies,dewRemaining:s.dew,dropsCollected:collected,dewCollected:collectedValue,expiredDrops:expiredIds.size,
+                      exactLeakEvents:s.qaLeakEvents||[],purchases,producerCount:purchases.filter(p=>p.id==="dewbell").length,
+                      unbuiltOrders:remaining
+                    });
+                  }
+                }
+              }finally{Math.random=originalRandom;}
+              return {strategy:"Phase19 winning one-Dewbell build order",seeds,intervals,opening,queue,results:outcomes};
+            }""")
+            assert len(one_producer_robustness["results"])==6 and all(v["producerCount"]==1 and v["openingCost"]==330 and v["dropsCollected"]>0 for v in one_producer_robustness["results"]), f"Phase20 robustness matrix did not retain the single-producer 330-Dewlight economy: {one_producer_robustness}"
+            assert all(v["expiredDrops"]==0 and len(v["exactLeakEvents"])==v["leaks"] for v in one_producer_robustness["results"]), f"Phase20 collection cadence or exact leak instrumentation failed: {one_producer_robustness}"
+            assert all(v["victory"] and v["bossDefeated"] and v["lives"]>=1 and v["destroyedDefenders"]==0 for v in one_producer_robustness["results"]), f"The proven one-producer build was not robust across deterministic seeds and 15/17-second collection cadences: {one_producer_robustness}"
+            results["phase-20-one-producer-winning-build-robustness"] = one_producer_robustness
+
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
             if failed_requests:
