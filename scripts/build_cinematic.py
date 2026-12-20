@@ -14,6 +14,7 @@ from phase10_quality import audit_quality_surface
 from phase11_economy import audit_economy_surface
 from phase12_touch import improve_touch_hit_targets
 from phase17_leak_diagnostics import instrument_exact_leak_events
+from phase26_strategy_guide import add_stage3_strategy_guide
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "standalone(6).html"
@@ -1303,6 +1304,7 @@ def main():
     upgraded, economy_audit_report = audit_economy_surface(upgraded)
     upgraded, touch_audit_report = improve_touch_hit_targets(upgraded)
     upgraded, leak_diagnostics_report = instrument_exact_leak_events(upgraded)
+    upgraded, strategy_guide_report = add_stage3_strategy_guide(upgraded)
     OUT.write_text(upgraded, encoding="utf-8")
     report = {
         "source": SOURCE.name,
@@ -1324,7 +1326,8 @@ def main():
         "economy_phase_11": economy_audit_report,
         "touch_phase_12": touch_audit_report,
         "leak_diagnostics_phase_17": leak_diagnostics_report,
-        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, profile/schema boundaries, storage failure handling, defender-loss accounting, economy contracts and Dewbell payback windows, purchase/refund rules, 44px-equivalent touch hit targets with mouse precision preserved, responsive viewport integrity, adaptive enemy AI/telegraphs, records, and audio checks passed"
+        "stage3_strategy_guide_phase_26": strategy_guide_report,
+        "checks": "cinematic, tactical, coordinated enemy squads, multi-phase Rootmaw boss encounter, first-clear sigil progression, replay-safe persistence, repeatable Garden Oath challenges, bronze/silver/gold ranks, profile/schema boundaries, storage failure handling, defender-loss accounting, economy contracts and Dewbell payback windows, purchase/refund rules, 44px-equivalent touch hit targets with mouse precision preserved, Stage 3 tested single-producer strategy briefing, responsive viewport integrity, adaptive enemy AI/telegraphs, records, and audio checks passed"
     }
     (OUT_DIR / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
