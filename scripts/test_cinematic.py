@@ -1955,10 +1955,10 @@ def main():
                   queue:[{id:"thornlance",lane:2,col:0},{id:"thornlance",lane:1,col:0},{id:"mosskeeper",lane:4,col:7},{id:"barkshield",lane:2,col:7}]},
                 {id:"open-shield-lane4-cover-lane1",
                   opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:1,col:4},{id:"barkshield",lane:4,col:8}],
-                  queue:[{id:"thornlance",lane:2,col:0},{id:"thornlance",lane:3,col:8},{id:"mosskeeper",lane:4,col:7},{id:"thornlance",lane:4,col:7}]},
+                  queue:[{id:"thornlance",lane:2,col:0},{id:"thornlance",lane:3,col:8},{id:"mosskeeper",lane:4,col:7},{id:"thornlance",lane:4,col:6}]},
                 {id:"open-shield-lane4-cover-core",
                   opening:[{id:"dewbell",lane:2,col:0},{id:"mosskeeper",lane:0,col:4},{id:"thornlance",lane:2,col:4},{id:"barkshield",lane:4,col:8}],
-                  queue:[{id:"thornlance",lane:1,col:0},{id:"thornlance",lane:3,col:8},{id:"mosskeeper",lane:4,col:7},{id:"thornlance",lane:4,col:7}]}
+                  queue:[{id:"thornlance",lane:1,col:0},{id:"thornlance",lane:3,col:8},{id:"mosskeeper",lane:4,col:7},{id:"thornlance",lane:4,col:6}]}
               ];
               const outcomes=[];
               q.stopMusic();s.musicOn=false;s.sfxOn=false;s.muted=true;
