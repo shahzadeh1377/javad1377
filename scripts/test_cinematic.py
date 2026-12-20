@@ -2078,6 +2078,29 @@ def main():
             assert len(shield_then_thorn_matrix["variants"])==5 and all(v["producerCount"]==1 and v["openingCost"]==335 and v["expiredDrops"]==0 and len(v["exactLeakEvents"])==v["leaks"] for v in shield_then_thorn_matrix["variants"]), f"Phase25 shield-then-thorn variants violated the single-producer economy or exact-leak contract: {shield_then_thorn_matrix}"
             results["phase-25-shield-then-thorn-matrix"] = shield_then_thorn_matrix
 
+            # Phase 26: the Stage 3 card must show the exact tested one-producer build and keep its entry button distinct.
+            page.set_viewport_size({"width":1280,"height":720})
+            page.evaluate("window.__GREEN_DEFENSE_QA__.state.screen='stages'")
+            page.wait_for_timeout(180)
+            stage3_strategy_guide = page.evaluate("""() => {
+              const q=window.__GREEN_DEFENSE_QA__,guide=q.getStage3StrategyGuide(),hits=q.hitRegions();
+              const stage3Entry=hits.filter(h=>h.x>=830&&h.x<=1015&&h.y>=495&&h.y<=535&&h.w>=160&&h.h>=26);
+              return {
+                screen:q.state.screen,guide,
+                stage3Entry,
+                guideCardBounds:{left:789,top:185,right:1059,bottom:535},
+                buttonAboveCardBottom:stage3Entry.length===1&&stage3Entry[0].y+stage3Entry[0].h<=535,
+                linesAreFour:guide.lines.length===4
+              };
+            }""")
+            assert stage3_strategy_guide["screen"]=="stages" and stage3_strategy_guide["linesAreFour"], f"Stage 3 tested strategy guide did not render as four briefing lines: {stage3_strategy_guide}"
+            assert stage3_strategy_guide["guide"]["openingCost"]==330 and stage3_strategy_guide["guide"]["openingRemaining"]==20 and stage3_strategy_guide["guide"]["producerCount"]==1, f"Stage 3 card guide contains inaccurate opening economy: {stage3_strategy_guide}"
+            assert stage3_strategy_guide["guide"]["collectionIntervalSeconds"]==15 and stage3_strategy_guide["guide"]["followUps"][0]=={"atSeconds":75,"type":"thornlance","lane":3,"col":4}, f"Stage 3 guide's first purchase or pickup cadence disagrees with the verified test: {stage3_strategy_guide}"
+            assert stage3_strategy_guide["guide"]["verifiedOutcome"]["finalRootmawDefeated"] and stage3_strategy_guide["guide"]["verifiedOutcome"]["livesRemaining"]==2 and stage3_strategy_guide["guide"]["verifiedOutcome"]["defendersLost"]==0 and len(stage3_strategy_guide["guide"]["verifiedOutcome"]["leaks"])==1, f"Stage 3 guide overstates the verified outcome or omits its caveat: {stage3_strategy_guide}"
+            assert len(stage3_strategy_guide["stage3Entry"])==1 and stage3_strategy_guide["buttonAboveCardBottom"], f"Stage 3 strategy text overlaps or displaces its entry button: {stage3_strategy_guide}"
+            page.screenshot(path=str(SCREENSHOTS/"stage3-tested-strategy-guide.png"),full_page=True)
+            results["phase-26-stage3-tested-strategy-guide"] = stage3_strategy_guide
+
             if errors:
                 raise RuntimeError("Browser errors: "+json.dumps(errors,ensure_ascii=False))
             if failed_requests:
