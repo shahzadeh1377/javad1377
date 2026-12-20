@@ -1761,7 +1761,8 @@ def main():
                   };
                   for(const item of opening)if(!place(item,"opening"))throw new Error("Phase21 winning opening failed: "+JSON.stringify({item,dew:s.dew}));
                   let remaining=queue.map(x=>({...x})),collected=0,collectedValue=0,steps=0,nextCollectionAt=interval;
-                  const dt=1/30,maxSteps=Math.ceil(720/dt),expired=[],maxObservedDropAge=0,dropAges=[];
+                  const dt=1/30,maxSteps=Math.ceil(720/dt),expired=[],dropAges=[];
+                  let maxObservedDropAge=0;
                   for(;steps<maxSteps&&s.screen==="game";steps++){
                     const priorDrops=s.drops.slice();q.step(dt);
                     for(const drop of priorDrops){
