@@ -2090,10 +2090,10 @@ def main():
                 stage3Entry,
                 guideCardBounds:{left:789,top:185,right:1059,bottom:535},
                 buttonAboveCardBottom:stage3Entry.length===1&&stage3Entry[0].y+stage3Entry[0].h<=535,
-                linesAreFour:guide.lines.length===4
+                linesAreTwo:guide.lines.length===2
               };
             }""")
-            assert stage3_strategy_guide["screen"]=="stages" and stage3_strategy_guide["linesAreFour"], f"Stage 3 tested strategy guide did not render as four briefing lines: {stage3_strategy_guide}"
+            assert stage3_strategy_guide["screen"]=="stages" and stage3_strategy_guide["linesAreTwo"], f"Stage 3 tested strategy guide did not render as the two-line tested briefing: {stage3_strategy_guide}"
             assert stage3_strategy_guide["guide"]["openingCost"]==330 and stage3_strategy_guide["guide"]["openingRemaining"]==20 and stage3_strategy_guide["guide"]["producerCount"]==1, f"Stage 3 card guide contains inaccurate opening economy: {stage3_strategy_guide}"
             assert stage3_strategy_guide["guide"]["collectionIntervalSeconds"]==15 and stage3_strategy_guide["guide"]["followUps"][0]=={"atSeconds":75,"type":"thornlance","lane":3,"col":4}, f"Stage 3 guide's first purchase or pickup cadence disagrees with the verified test: {stage3_strategy_guide}"
             assert stage3_strategy_guide["guide"]["verifiedOutcome"]["finalRootmawDefeated"] and stage3_strategy_guide["guide"]["verifiedOutcome"]["livesRemaining"]==2 and stage3_strategy_guide["guide"]["verifiedOutcome"]["defendersLost"]==0 and len(stage3_strategy_guide["guide"]["verifiedOutcome"]["leaks"])==1, f"Stage 3 guide overstates the verified outcome or omits its caveat: {stage3_strategy_guide}"
