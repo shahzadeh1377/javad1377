@@ -1,0 +1,38 @@
+name: Temporary GREEN DEFENSE art-pack bridge
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/export-art-source-main.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact GitHub Release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/shahzadeh1377/javad1377/releases/download/new/green-defense-art-source-pack.zip"
+          FILE="green-defense-art-source-pack.zip"
+          curl --fail --location --retry 5 --retry-delay 3 --connect-timeout 30 "$URL" --output "$FILE"
+          echo "f5b80de56af246fc40f2d4e8bf5d9e6a00c010333eb50b3a2ca4dbaa8235b91d  $FILE" | sha256sum --check
+          unzip -t "$FILE"
+          mkdir -p export
+          cp "$FILE" export/
+          unzip -q "$FILE" -d export/unpacked
+          find export/unpacked -type f | sort > export/file-inventory.txt
+          echo "ZIP_BYTES=$(stat -c%s "$FILE")"
+          echo "EXTRACTED_FILES=$(find export/unpacked -type f | wc -l)"
+      - name: Publish verified GitHub Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: green-defense-art-source-pack-bridge
+          path: export/
+          if-no-files-found: error
+          retention-days: 7
