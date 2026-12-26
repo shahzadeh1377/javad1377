@@ -1,0 +1,36 @@
+name: Build GREEN DEFENSE art production kit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/GREEN_DEFENSE_ART_ANIMATION_PRODUCTION_BRIEF.md"
+      - ".github/workflows/build-art-production-kit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify original source pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 5 "https://github.com/shahzadeh1377/javad1377/releases/download/new/green-defense-art-source-pack.zip" -o green-defense-art-source-pack.zip
+          echo "f5b80de56af246fc40f2d4e8bf5d9e6a00c010333eb50b3a2ca4dbaa8235b91d  green-defense-art-source-pack.zip" | sha256sum --check
+          unzip -t green-defense-art-source-pack.zip
+          mkdir -p production-kit
+          cp green-defense-art-source-pack.zip production-kit/
+          cp docs/GREEN_DEFENSE_ART_ANIMATION_PRODUCTION_BRIEF.md production-kit/
+          unzip -q green-defense-art-source-pack.zip -d production-kit/source-pack
+          find production-kit -type f | sort > production-kit/FILE_INVENTORY.txt
+      - name: Upload kit as Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GREEN-DEFENSE-ART-ANIMATION-PRODUCTION-KIT
+          path: production-kit/
+          if-no-files-found: error
+          retention-days: 30
