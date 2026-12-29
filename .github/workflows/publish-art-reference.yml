@@ -1,0 +1,55 @@
+name: Publish GREEN DEFENSE Art Reference Pack
+
+on:
+  push:
+    branches:
+      - art/green-defense-reference-pack-v1
+    paths:
+      - "art-production/green-defense-reference-v1/**"
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout reference branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Package art references
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d art-production/green-defense-reference-v1
+          mkdir -p dist
+          cd art-production
+          zip -r "$GITHUB_WORKSPACE/dist/green-defense-art-design-reference-v1.zip" green-defense-reference-v1
+          cd "$GITHUB_WORKSPACE"
+          unzip -t dist/green-defense-art-design-reference-v1.zip
+          sha256sum dist/green-defense-art-design-reference-v1.zip | tee dist/SHA256SUMS.txt
+          stat -c '%n %s bytes' dist/green-defense-art-design-reference-v1.zip
+
+      - name: Publish new GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: green-defense-art-design-reference-v1
+          name: GREEN DEFENSE Art Design Reference v1
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: false
+          files: |
+            dist/green-defense-art-design-reference-v1.zip
+            dist/SHA256SUMS.txt
+          body: |
+            GREEN DEFENSE concept art and production-reference package v1.
+            Includes original project-aligned art references, a compact visual board,
+            a 32-character production register, and an AI Studio integration guide.
+
+            IMPORTANT: concept sheets are reference material, not runtime-ready spritesheets.
+            All new production sprites must be isolated transparent RGBA frames with
+            stable pivots, baselines, cell sizes, metadata, and gameplay QA.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
