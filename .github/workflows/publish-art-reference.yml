@@ -3,8 +3,10 @@ name: Publish GREEN DEFENSE Art Reference Pack
 on:
   push:
     branches:
+      - main
       - art/green-defense-reference-pack-v1
     paths:
+      - ".github/workflows/publish-art-reference.yml"
       - "art-production/green-defense-reference-v1/**"
 
 permissions:
@@ -14,10 +16,10 @@ jobs:
   package-and-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout reference branch
+      - name: Checkout art reference branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: art/green-defense-reference-pack-v1
 
       - name: Package art references
         shell: bash
@@ -37,7 +39,7 @@ jobs:
         with:
           tag_name: green-defense-art-design-reference-v1
           name: GREEN DEFENSE Art Design Reference v1
-          target_commitish: ${{ github.sha }}
+          target_commitish: art/green-defense-reference-pack-v1
           draft: false
           prerelease: false
           files: |
